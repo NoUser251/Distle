@@ -334,12 +334,12 @@
                         <div id="screenPlaceholder" class="text-center p-6 space-y-1">
                             <p class="text-2xl">🖥️</p>
                             <p class="text-xs font-medium text-slate-300">Nenhuma tela transmitida</p>
-                            <p class="text-[11px] text-slate-500">Use "Transmitir tela" para compartilhar janela ou monitor.</p>
+                            <p class="text-[11px] text-slate-500">Use "Transmitir tela" para compartilhar janela ou monitor (sem voz da chamada).</p>
                         </div>
                         <span id="screenLiveBadge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold tracking-wider animate-pulse">
                             AO VIVO
                         </span>
-                        <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/65 text-[11px] font-medium text-white">Transmissão de tela</span>
+                        <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/65 text-[11px] font-medium text-white">Transmissão de tela (sem voz)</span>
                     </div>
                 </div>
             </div>
@@ -496,6 +496,7 @@
             getFirestore,
             collection,
             doc,
+            getDoc,
             getDocs,
             setDoc,
             serverTimestamp
@@ -667,12 +668,12 @@
                     playTone(audioCtx, { freq: 392, endFreq: 261.63, type: 'sine', dur: 0.18, vol: 0.04, delay: 0.08 });
                 } else if (type === 'error') {
                     playTone(audioCtx, { freq: 235, endFreq: 145, type: 'sawtooth', dur: 0.18, vol: 0.045 });
-                    const noise = ctx.createBufferSource();
-                    const filter = ctx.createBiquadFilter();
-                    const nGain = ctx.createGain();
-                    noise.buffer = getNoiseBuffer(ctx);
+                    const noise = audioCtx.createBufferSource();
+                    const filter = audioCtx.createBiquadFilter();
+                    const nGain = audioCtx.createGain();
+                    noise.buffer = getNoiseBuffer(audioCtx);
                     filter.type = 'bandpass'; filter.frequency.value = 720; nGain.gain.value = 0.03;
-                    noise.connect(filter); filter.connect(nGain); nGain.connect(ctx.destination);
+                    noise.connect(filter); filter.connect(nGain); nGain.connect(audioCtx.destination);
                     noise.start();
                 } else {
                     playTone(audioCtx, { freq: 540, endFreq: 680, type: 'sine', dur: 0.055, vol: 0.035 });
@@ -860,6 +861,85 @@
                 selectServer(state.servers[0].id);
             } else {
                 renderEmptyServerState();
+            }
+
+            if (cloudReady && db && !state.user.isGuest) {
+                loadUserServersFromCloud().catch(() => {});
+            }
+        }
+
+        function buildUserServerSummary(srv) {
+            return {
+                id: srv.id,
+                name: srv.name,
+                isPublic: srv.isPublic !== false,
+                ownerId: srv.ownerId || '',
+                managers: Array.isArray(srv.managers) ? srv.managers : [],
+                participants: Array.isArray(srv.participants) ? srv.participants : [],
+                channels: Array.isArray(srv.channels) ? srv.channels : []
+            };
+        }
+
+        async function persistUserServersToCloud() {
+            if (!cloudReady || !db || !state.user || state.user.isGuest) return;
+            try {
+                const userRef = doc(db, 'users', state.user.uid);
+                await setDoc(userRef, {
+                    uid: state.user.uid,
+                    nickname: state.user.nickname,
+                    handle: state.user.handle,
+                    email: state.user.email || '',
+                    servers: state.servers.map(buildUserServerSummary),
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+            } catch (_) {}
+        }
+
+        async function loadUserServersFromCloud() {
+            if (!cloudReady || !db || !state.user || state.user.isGuest) return;
+            const userRef = doc(db, 'users', state.user.uid);
+            const snap = await getDoc(userRef);
+            const savedServers = snap.exists() && Array.isArray(snap.data()?.servers) ? snap.data().servers : [];
+
+            const mergedById = new Map();
+            state.servers.forEach((s) => mergedById.set(s.id, s));
+
+            for (const item of savedServers) {
+                if (!item?.id) continue;
+                let hydrated = { ...item };
+                if (item.isPublic !== false) {
+                    try {
+                        const pubSnap = await getDoc(doc(db, 'public_servers', item.id));
+                        if (pubSnap.exists()) {
+                            const pubData = pubSnap.data();
+                            hydrated = {
+                                ...hydrated,
+                                ...pubData,
+                                id: pubSnap.id,
+                                channels: Array.isArray(pubData.channels) && pubData.channels.length ? pubData.channels : hydrated.channels,
+                                managers: Array.isArray(pubData.managers) ? pubData.managers : hydrated.managers,
+                                participants: Array.isArray(pubData.participants) ? pubData.participants : hydrated.participants
+                            };
+                        }
+                    } catch (_) {}
+                }
+                ensureServerParticipants(hydrated);
+                mergedById.set(hydrated.id, hydrated);
+            }
+
+            const nextServers = Array.from(mergedById.values());
+            if (!nextServers.length) return;
+
+            state.servers = nextServers;
+            renderServers();
+
+            const currentStillExists = state.servers.some((s) => s.id === state.currentServerId);
+            if (state.mode === 'server') {
+                if (currentStillExists) {
+                    selectServer(state.currentServerId);
+                } else {
+                    selectServer(state.servers[0].id);
+                }
             }
         }
 
@@ -1368,6 +1448,7 @@
                         });
                     } catch (_) {}
                 }
+                await persistUserServersToCloud();
                 document.getElementById('newServerName').value = '';
                 playSfx('join'); showToast(`Servidor "${name}" criado`, 'success');
                 closeCreateServerModal(); selectServer(id);
@@ -1431,6 +1512,7 @@
                 ensureServerParticipants(joined);
                 state.servers.push(joined);
             }
+            persistUserServersToCloud();
             playSfx('join'); showToast(`Entrou em ${picked.name || 'Servidor Público'}`, 'success');
             closeRandomServerModal(); selectServer(picked.id);
         };
@@ -1500,6 +1582,7 @@
             if (cloudReady && srv.isPublic) {
                 try { await setDoc(doc(db, 'public_servers', srv.id), { managers: srv.managers, updatedAt: serverTimestamp() }, { merge: true }); } catch (_) {}
             }
+            await persistUserServersToCloud();
             playSfx('promote'); showToast(`${identifier} nomeado como gerente`, 'success');
             renderParticipantsList(srv); renderManagersList(srv); syncAdminUI();
         };
@@ -1516,6 +1599,7 @@
                 if (cloudReady && srv.isPublic) {
                     try { await setDoc(doc(db, 'public_servers', srv.id), { name: srv.name, isPublic: srv.isPublic, updatedAt: serverTimestamp() }, { merge: true }); } catch (_) {}
                 }
+                await persistUserServersToCloud();
                 playSfx('click'); showToast('Configurações salvas', 'success');
                 renderServers(); syncAdminUI();
             });
@@ -1535,6 +1619,7 @@
                 if (cloudReady && srv.isPublic) {
                     try { await setDoc(doc(db, 'public_servers', srv.id), { channels: srv.channels, updatedAt: serverTimestamp() }, { merge: true }); } catch (_) {}
                 }
+                await persistUserServersToCloud();
                 document.getElementById('newChannelName').value = '';
                 playSfx('join'); showToast(`Canal #${rawName} criado`, 'success');
                 renderChannels();
@@ -1555,6 +1640,7 @@
                 if (cloudReady && srv.isPublic) {
                     try { await setDoc(doc(db, 'public_servers', srv.id), { managers: srv.managers, updatedAt: serverTimestamp() }, { merge: true }); } catch (_) {}
                 }
+                await persistUserServersToCloud();
                 input.value = '';
                 playSfx('promote'); showToast(`${identifier} adicionado aos gerentes`, 'success');
                 renderParticipantsList(srv); renderManagersList(srv);
@@ -1569,6 +1655,7 @@
             if (cloudReady && srv.isPublic) {
                 try { await setDoc(doc(db, 'public_servers', srv.id), { managers: srv.managers, updatedAt: serverTimestamp() }, { merge: true }); } catch (_) {}
             }
+            await persistUserServersToCloud();
             playSfx('toggleOff'); showToast(`${identifier} removido da gerência`, 'warn');
             renderParticipantsList(srv); renderManagersList(srv); syncAdminUI();
         };
@@ -1648,16 +1735,28 @@
                     return;
                 }
                 try {
-                    const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-                    state.voice.screenStream = screenStream; state.voice.screenSharing = true;
-                    if (videoEl) { videoEl.srcObject = screenStream; videoEl.classList.remove('hidden'); try { await videoEl.play(); } catch (_) {} }
+                    const capturedStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+                    // Garante que nenhum áudio da chamada ou da captura vaze na transmissão de tela
+                    capturedStream.getAudioTracks().forEach((track) => {
+                        track.stop();
+                        capturedStream.removeTrack(track);
+                    });
+                    const videoOnlyStream = new MediaStream(capturedStream.getVideoTracks());
+                    state.voice.screenStream = videoOnlyStream;
+                    state.voice.screenSharing = true;
+                    if (videoEl) {
+                        videoEl.muted = true;
+                        videoEl.srcObject = videoOnlyStream;
+                        videoEl.classList.remove('hidden');
+                        try { await videoEl.play(); } catch (_) {}
+                    }
                     if (placeholder) placeholder.classList.add('hidden');
                     if (card) card.classList.add('stage-live-glow');
                     if (badge) badge.classList.remove('hidden');
                     if (btn) btn.textContent = 'Parar tela';
-                    if (statusEl) statusEl.textContent = 'Transmitindo tela ao vivo.';
-                    triggerSweep('#screenCard'); playSfx('join'); showToast('Transmissão de tela iniciada', 'success');
-                    screenStream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => stopScreenShare(), { once: true }));
+                    if (statusEl) statusEl.textContent = 'Transmitindo tela ao vivo (áudio da chamada isolado).';
+                    triggerSweep('#screenCard'); playSfx('join'); showToast('Transmissão de tela iniciada (sem voz da chamada)', 'success');
+                    videoOnlyStream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => stopScreenShare(), { once: true }));
                 } catch (err) {
                     playSfx('error');
                     if (statusEl) statusEl.textContent = err?.name === 'NotAllowedError' ? 'Compartilhamento cancelado ou bloqueado pelo navegador/iframe.' : 'Falha ao iniciar transmissão de tela.';
