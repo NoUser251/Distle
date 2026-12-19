@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexusChat — Conversas, Voz e Transmissão de Tela</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        nexus: {
+                            950: '#0b0d14',
+                            900: '#111420',
+                            850: '#161a29',
+                            800: '#1d2236',
+                            750: '#252b44',
+                            700: '#313958',
+                            accent: '#7c3aed',
+                            accentHover: '#6d28d9',
+                            green: '#22c55e',
+                            amber: '#f59e0b',
+                            red: '#ef4444',
+                            cyan: '#06b6d4'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar estilo Gamer */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #252b44; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3b4469; }
+
+        /* Animações suaves */
+        @keyframes pulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+            70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        .speaking-ring {
+            animation: pulseRing 1.8s infinite;
+            border-color: #22c55e !important;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .server-pill {
+            transition: height 0.2s ease, opacity 0.2s ease;
+        }
+        .neon-border-hover:hover {
+            box-shadow: 0 0 18px rgba(124, 58, 237, 0.22), inset 0 0 0 1px rgba(6, 182, 212, 0.35);
+        }
+        .lfg-card {
+            background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(6, 182, 212, 0.08));
+            border: 1px solid rgba(124, 58, 237, 0.38);
+        }
+        video {
+            object-fit: cover;
+        }
+        .screen-video {
+            object-fit: contain !important;
+            background: #07080d;
+        }
+    </style>
+</head>
+<body class="bg-nexus-950 text-gray-100 font-sans h-screen w-screen overflow-hidden select-none">
+
+    <!-- Container Principal -->
+    <div id="app" class="flex h-full w-full relative overflow-hidden">
+
+        <!-- Overlay Mobile para fechar menus laterais -->
+        <div id="mobileOverlay" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+        <!-- 1. BARRA LATERAL ESQUERDA: SERVIDORES / ESPAÇOS -->
+        <aside id="serverSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[72px] bg-nexus-950 border-r border-white/5 flex flex-col items-center py-3 gap-2 shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <!-- Botão DMs (Início estilo Telegram/Discord) -->
+            <div class="relative group flex items-center justify-center w-full">
+                <div id="dmPill" class="server-pill absolute left-0 w-1 bg-white rounded-r-full h-0 opacity-0"></div>
+                <button onclick="selectServer('dm')" title="Mensagens Diretas" class="w-12 h-12 rounded-2xl bg-nexus-800 hover:bg-nexus-accent hover:rounded-xl transition-all duration-200 flex items-center justify-center text-nexus-accent hover:text-white shadow-lg">
+                    <i data-lucide="message-circle-code" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <!-- Botão Aba Optimizer (Desempenho Gamer) -->
+            <div class="relative group flex items-center justify-center w-full">
+                <div id="optimizerPill" class="server-pill absolute left-0 w-1 bg-cyan-400 rounded-r-full h-0 opacity-0"></div>
+                <button onclick="openOptimizerView()" title="Optimizer Gamer (PC)" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-600/20 border border-cyan-400/30 hover:from-cyan-500 hover:to-violet-600 hover:rounded-xl transition-all duration-200 flex items-center justify-center text-cyan-300 hover:text-white shadow-lg neon-border-hover">
+                    <i data-lucide="zap" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <div class="w-8 h-[2px] bg-nexus-800 rounded-full my-1"></div>
+
+            <!-- Lista dinâmica de Servidores -->
+            <div id="serversList" class="flex flex-col items-center gap-2.5 w-full overflow-y-auto px-2 flex-1"></div>
+
+            <!-- Botão Criar Novo Servidor -->
+            <div class="relative group flex items-center justify-center w-full pt-2 border-t border-white/5">
+                <button onclick="openModal('modalServer')" title="Criar novo servidor/grupo" class="w-12 h-12 rounded-full bg-nexus-850 hover:bg-nexus-green hover:rounded-2xl text-nexus-green hover:text-white transition-all duration-200 flex items-center justify-center border border-dashed border-nexus-green/40">
+                    <i data-lucide="plus" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 2. SEGUNDA BARRA LATERAL: CANAIS, VOZ & DMs -->
+        <aside id="channelSidebar" class="fixed lg:static inset-y-0 left-[72px] lg:left-0 z-40 w-[260px] bg-nexus-900 border-r border-white/5 flex flex-col shrink-0 -translate-x-[340px] lg:translate-x-0 transition-transform duration-200">
+            <!-- Cabeçalho do Servidor -->
+            <header class="h-14 px-4 border-b border-white/5 flex items-center justify-between shrink-0 hover:bg-nexus-850/60 transition cursor-pointer" onclick="openModal('modalServerInfo')">
+                <div class="flex items-center gap-2 min-w-0">
+                    <h2 id="currentServerName" class="font-bold text-[15px] truncate text-white">Esquadrão Alpha</h2>
+                    <span class="px-1.5 py-0.5 text-[10px] font-bold bg-gradient-to-r from-violet-600/30 to-cyan-500/30 text-cyan-300 border border-cyan-400/20 rounded-md shrink-0">LVL 42</span>
+                </div>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 shrink-0"></i>
+            </header>
+
+            <!-- Conteúdo rolável: Canais de Texto, Voz e DMs -->
+            <div class="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+                <!-- Busca rápida -->
+                <div class="px-1">
+                    <button onclick="openModal('modalQuickSearch')" class="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg bg-nexus-950/70 border border-white/5 text-xs text-gray-400 hover:text-gray-200 transition">
+                        <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                        <span>Buscar conversa ou canal...</span>
+                    </button>
+                </div>
+
+                <!-- Seção Canais de Texto -->
+                <div id="textChannelsSection">
+                    <div class="flex items-center justify-between px-1.5 mb-1.5 group">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Canais de Texto</span>
+                        <button onclick="openCreateChannelModal('text')" title="Criar canal de texto" class="text-gray-400 hover:text-white transition">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div id="textChannelsList" class="space-y-0.5"></div>
+                </div>
+
+                <!-- Seção Canais de Voz / Vídeo -->
+                <div id="voiceChannelsSection">
+                    <div class="flex items-center justify-between px-1.5 mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Canais de Voz & Stream</span>
+                        <button onclick="openCreateChannelModal('voice')" title="Criar sala de voz" class="text-gray-400 hover:text-white transition">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div id="voiceChannelsList" class="space-y-0.5"></div>
+                </div>
+
+                <!-- Seção Mensagens Diretas (DMs) -->
+                <div id="dmsSection">
+                    <div class="flex items-center justify-between px-1.5 mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Mensagens Diretas</span>
+                    </div>
+                    <div id="dmsList" class="space-y-0.5"></div>
+                </div>
+            </div>
+
+            <!-- Barra de Status de Chamada Ativa (aparece quando conectado na voz) -->
+            <div id="voiceStatusBar" class="hidden px-3 py-2.5 bg-emerald-950/50 border-t border-emerald-500/20 shrink-0">
+                <div class="flex items-center justify-between">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 text-emerald-400 text-xs font-bold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>Voz Conectada</span>
+                            <span class="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-1.5 py-0.2 rounded">18 ms</span>
+                        </div>
+                        <p id="voiceStatusChannelName" class="text-[11px] text-gray-300 truncate">Call Ranked • Servidor SP</p>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="toggleScreenShare()" title="Transmitir Tela" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-300 hover:text-white transition">
+                            <i data-lucide="monitor-up" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="leaveCall()" title="Desconectar" class="p-1.5 rounded-lg hover:bg-red-500/20 text-red-400 transition">
+                            <i data-lucide="phone-off" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Painel Inferior do Usuário -->
+            <div class="h-[64px] px-2.5 bg-nexus-950/90 border-t border-white/5 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0 cursor-pointer hover:bg-nexus-850/70 p-1.5 rounded-xl transition flex-1 neon-border-hover" onclick="openModal('modalProfile')">
+                    <div class="relative shrink-0">
+                        <img id="currentUserAvatar" src="https://api.dicebear.com/9.x/avataaars/svg?seed=Lucas&backgroundColor=7c3aed" alt="Avatar" class="w-9 h-9 rounded-full bg-nexus-800 border border-violet-500/40">
+                        <span id="currentUserStatusDot" class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-nexus-green border-2 border-nexus-950"></span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1">
+                            <p id="currentUserName" class="text-xs font-bold text-white truncate">Lucas Silva</p>
+                            <span id="currentUserTag" class="text-[10px] font-mono text-gray-500">#0421</span>
+                        </div>
+                        <p id="currentUserStatusText" class="text-[10px] text-cyan-300 truncate flex items-center gap-1">
+                            <span>🎮 Valorant • Competitivo</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                    <button id="btnUserMic" onclick="toggleMic()" title="Mutar / Desmutar Microfone" class="p-2 rounded-lg text-gray-300 hover:bg-nexus-800 hover:text-white transition">
+                        <i data-lucide="mic" class="w-4 h-4"></i>
+                    </button>
+                    <button id="btnUserDeafen" onclick="toggleDeafen()" title="Desativar Áudio" class="p-2 rounded-lg text-gray-300 hover:bg-nexus-800 hover:text-white transition">
+                        <i data-lucide="headphones" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="openModal('modalProfile')" title="Configurações do Perfil" class="p-2 rounded-lg text-gray-300 hover:bg-nexus-800 hover:text-white transition">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 3. ÁREA PRINCIPAL: CHAT E CHAMADA DE VOZ/VÍDEO/TELA -->
+        <main class="flex-1 flex flex-col bg-nexus-850 min-w-0 relative">
+            <!-- Cabeçalho da Área Principal -->
+            <header class="h-14 px-4 border-b border-white/5 bg-nexus-850/95 backdrop-blur flex items-center justify-between shrink-0 z-10">
+                <div class="flex items-center gap-3 min-w-0">
+                    <!-- Botão Menu Mobile -->
+                    <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 -ml-2 rounded-lg text-gray-300 hover:bg-nexus-800">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div id="headerIconWrap" class="text-gray-400 shrink-0">
+                        <i data-lucide="hash" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 id="activeChannelTitle" class="font-bold text-sm sm:text-[15px] text-white truncate">geral</h1>
+                        <p id="activeChannelTopic" class="text-[11px] text-gray-400 truncate hidden sm:block">Converse livremente com a galera sobre qualquer assunto.</p>
+                    </div>
+                </div>
+
+                <!-- Ações Rápidas no Topo -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openOptimizerView()" title="Abrir Optimizer Gamer" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-cyan-300 text-[11px] font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span class="hidden lg:inline">Optimizer</span>
+                    </button>
+                    <button onclick="openModal('modalLFG')" title="Procurar Duo / Squad (LFG)" class="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-violet-600/25 to-cyan-500/20 hover:from-violet-600/40 hover:to-cyan-500/30 border border-violet-500/30 text-violet-200 text-[11px] font-bold flex items-center gap-1.5 transition neon-border-hover">
+                        <i data-lucide="swords" class="w-3.5 h-3.5 text-cyan-300"></i>
+                        <span class="hidden md:inline">Procurar Duo</span>
+                    </button>
+                    <button id="btnToggleSfx" onclick="toggleSoundEffects()" title="Ativar/Desativar Efeitos Sonoros" class="p-2 rounded-lg text-cyan-300 hover:bg-nexus-750 hover:text-white transition">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="joinCallFromHeader('audio')" title="Iniciar Chamada de Voz" class="p-2 rounded-lg text-gray-300 hover:bg-nexus-750 hover:text-white transition">
+                        <i data-lucide="phone-call" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="joinCallFromHeader('video')" title="Chamada de Vídeo" class="p-2 rounded-lg text-gray-300 hover:bg-nexus-750 hover:text-white transition">
+                        <i data-lucide="video" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="joinCallFromHeader('screen')" title="Transmitir Tela" class="p-2 rounded-lg text-gray-300 hover:bg-nexus-750 hover:text-indigo-400 transition">
+                        <i data-lucide="monitor-up" class="w-4 h-4"></i>
+                    </button>
+                    <div class="w-[1px] h-5 bg-white/10 mx-1 hidden sm:block"></div>
+                    <!-- Indicador de Sincronização na Nuvem -->
+                    <button id="cloudStatusBtn" onclick="openModal('modalAuth')" title="Status da sincronização na nuvem" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/20 transition">
+                        <span id="cloudStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        <span id="cloudStatusText">Conectando...</span>
+                    </button>
+                    <div class="w-[1px] h-5 bg-white/10 mx-1 hidden sm:block"></div>
+                    <button onclick="toggleMembersPanel()" title="Mostrar / Ocultar Membros" class="p-2 rounded-lg text-gray-300 hover:bg-nexus-750 hover:text-white transition">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- TELA DE CHAMADA DE VOZ, VÍDEO E TRANSMISSÃO DE TELA (OCULTA POR PADRÃO) -->
+            <section id="callView" class="hidden flex-1 flex-col bg-nexus-950 overflow-hidden relative">
+                <!-- Banner de aviso amigável (ex: permissão bloqueada) -->
+                <div id="callWarningBanner" class="hidden mx-4 mt-3 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                        <span id="callWarningText" class="truncate">Aviso da chamada</span>
+                    </div>
+                    <button type="button" onclick="hideCallWarning()" title="Fechar aviso" class="text-amber-300 hover:text-white transition shrink-0">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Área Principal da Chamada -->
+                <div class="flex-1 flex flex-col gap-3 p-4 overflow-hidden">
+                    <!-- Destaque da Transmissão de Tela -->
+                    <div id="screenShareStage" class="hidden relative w-full h-[55%] min-h-[260px] bg-black rounded-2xl border border-indigo-500/40 overflow-hidden shadow-2xl flex items-center justify-center">
+                        <video id="localScreenVideo" autoplay playsinline muted class="w-full h-full screen-video"></video>
+                        <div class="absolute top-3 left-3 px-3 py-1 rounded-full bg-red-600/90 text-white text-[11px] font-bold flex items-center gap-1.5 shadow">
+                            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                            <span>AO VIVO • Sua Tela</span>
+                        </div>
+                        <button onclick="toggleScreenShare()" class="absolute top-3 right-3 px-3 py-1.5 rounded-xl bg-black/70 hover:bg-red-600 text-white text-xs font-semibold backdrop-blur transition flex items-center gap-1.5">
+                            <i data-lucide="monitor-off" class="w-3.5 h-3.5"></i>
+                            Parar Stream
+                        </button>
+                    </div>
+
+                    <!-- Grade de Participantes -->
+                    <div id="participantsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 flex-1 content-center">
+                        <!-- Card do Usuário Local -->
+                        <div id="localParticipantCard" class="relative bg-nexus-900 rounded-2xl border-2 border-nexus-800 overflow-hidden aspect-video flex flex-col items-center justify-center shadow-lg transition-all">
+                            <video id="localCameraVideo" autoplay playsinline muted class="hidden w-full h-full"></video>
+                            <div id="localAvatarFallback" class="flex flex-col items-center gap-2">
+                                <img id="callLocalAvatar" src="https://api.dicebear.com/9.x/avataaars/svg?seed=Lucas&backgroundColor=6366f1" class="w-20 h-20 rounded-full border-2 border-indigo-500/50 bg-nexus-800 shadow-lg">
+                            </div>
+                            <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+                                <span class="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur text-xs font-semibold text-white flex items-center gap-1.5">
+                                    <span id="callLocalName">Você</span>
+                                    <span id="callLocalMicIcon" class="text-emerald-400"><i data-lucide="mic" class="w-3.5 h-3.5"></i></span>
+                                </span>
+                                <span id="callLocalScreenBadge" class="hidden px-2 py-0.5 rounded-md bg-indigo-600 text-[10px] font-bold uppercase text-white">Stream</span>
+                            </div>
+                        </div>
+                        <!-- Participantes Simulados (inseridos via JS) -->
+                    </div>
+                </div>
+
+                <!-- Barra de Controles da Chamada -->
+                <div class="h-20 bg-nexus-900/95 border-t border-white/5 flex items-center justify-center gap-3 px-4 shrink-0">
+                    <button id="btnCallMic" onclick="toggleMic()" class="w-12 h-12 rounded-2xl bg-nexus-800 hover:bg-nexus-700 text-white flex items-center justify-center transition shadow-md" title="Ligar/Desligar Microfone">
+                        <i data-lucide="mic" class="w-5 h-5"></i>
+                    </button>
+                    <button id="btnCallCam" onclick="toggleCamera()" class="w-12 h-12 rounded-2xl bg-nexus-800 hover:bg-nexus-700 text-white flex items-center justify-center transition shadow-md" title="Ligar/Desligar Câmera">
+                        <i data-lucide="video-off" class="w-5 h-5"></i>
+                    </button>
+                    <button id="btnCallScreen" onclick="toggleScreenShare()" class="px-4 h-12 rounded-2xl bg-nexus-accent hover:bg-nexus-accentHover text-white font-semibold text-sm flex items-center gap-2 transition shadow-lg shadow-indigo-500/20" title="Transmitir Tela">
+                        <i data-lucide="monitor-up" class="w-5 h-5"></i>
+                        <span class="hidden sm:inline">Transmitir Tela</span>
+                    </button>
+                    <button onclick="switchToChatOnly()" class="px-4 h-12 rounded-2xl bg-nexus-800 hover:bg-nexus-700 text-gray-200 text-sm font-medium flex items-center gap-2 transition" title="Ver Chat">
+                        <i data-lucide="message-square" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Chat</span>
+                    </button>
+                    <button onclick="leaveCall()" class="w-12 h-12 rounded-2xl bg-nexus-red hover:bg-red-600 text-white flex items-center justify-center transition shadow-lg shadow-red-500/20" title="Sair da Chamada">
+                        <i data-lucide="phone-off" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- TELA DE CHAT EM TEMPO REAL -->
+            <section id="chatView" class="flex-1 flex flex-col overflow-hidden">
+                <!-- Histórico de Mensagens -->
+                <div id="messagesContainer" class="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+                    <!-- Mensagens renderizadas via JS -->
+                </div>
+
+                <!-- Barra de Resposta (Reply) -->
+                <div id="replyBar" class="hidden mx-4 px-3 py-2 bg-nexus-800 rounded-t-xl border border-b-0 border-white/10 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i data-lucide="corner-up-left" class="w-3.5 h-3.5 text-nexus-accent shrink-0"></i>
+                        <span class="text-gray-400">Respondendo a</span>
+                        <span id="replyAuthor" class="font-bold text-indigo-300 shrink-0"></span>
+                        <span id="replySnippet" class="text-gray-300 truncate"></span>
+                    </div>
+                    <button onclick="cancelReply()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+
+                <!-- Preview de Imagem Anexada -->
+                <div id="attachmentPreviewBar" class="hidden mx-4 px-3 py-2 bg-nexus-800 rounded-t-xl border border-b-0 border-white/10 flex items-center gap-3">
+                    <img id="attachmentPreviewImg" src="" class="h-14 w-14 object-cover rounded-lg border border-white/10">
+                    <div class="flex-1 min-w-0">
+                        <p id="attachmentPreviewName" class="text-xs font-medium text-white truncate">imagem.png</p>
+                        <p class="text-[10px] text-emerald-400">Pronta para enviar</p>
+                    </div>
+                    <button onclick="clearAttachment()" class="p-1.5 rounded-lg hover:bg-nexus-700 text-gray-400 hover:text-white"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+
+                <!-- Barra de Emojis Rápidos -->
+                <div id="emojiPicker" class="hidden mx-4 mb-1 p-2 bg-nexus-900 border border-white/10 rounded-xl shadow-xl flex flex-wrap gap-1.5">
+                    <!-- Preenchido via JS -->
+                </div>
+
+                <!-- Caixa de Envio de Mensagem -->
+                <div class="px-4 pb-4 pt-1 shrink-0">
+                    <form id="messageForm" onsubmit="sendMessage(event)" class="flex items-center gap-2 bg-nexus-800 border border-white/10 rounded-2xl px-3 py-2 focus-within:border-nexus-accent/70 transition shadow-inner">
+                        <!-- Input de arquivo oculto -->
+                        <input type="file" id="imageInput" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                        <button type="button" onclick="document.getElementById('imageInput').click()" title="Anexar imagem" class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-nexus-750 transition shrink-0">
+                            <i data-lucide="image-plus" class="w-5 h-5"></i>
+                        </button>
+                        <input id="messageInput" type="text" autocomplete="off" placeholder="Conversar em #geral..." class="flex-1 bg-transparent text-sm text-gray-100 placeholder-gray-400 focus:outline-none min-w-0">
+                        <button type="button" onclick="toggleEmojiPicker()" title="Emojis rápidos" class="p-2 rounded-xl text-gray-400 hover:text-amber-300 hover:bg-nexus-750 transition shrink-0">
+                            <i data-lucide="smile" class="w-5 h-5"></i>
+                        </button>
+                        <button type="submit" title="Enviar mensagem" class="px-3.5 py-2 rounded-xl bg-nexus-accent hover:bg-nexus-accentHover text-white font-semibold text-xs flex items-center gap-1.5 transition shrink-0">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Enviar</span>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TELA DE OPTIMIZER GAMER (OTIMIZAÇÃO LOCAL DE PC) -->
+            <section id="optimizerView" class="hidden flex-1 flex-col bg-nexus-950 overflow-y-auto p-4 sm:p-6 space-y-6">
+                <!-- Banner Hero do Optimizer -->
+                <div class="relative overflow-hidden rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-nexus-900 via-nexus-900 to-violet-950/60 p-5 sm:p-6 shadow-xl">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/25 text-cyan-300 text-[11px] font-bold uppercase tracking-wider">
+                                <i data-lucide="zap" class="w-3.5 h-3.5"></i> Nexus Optimizer • PC Gamer
+                            </div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-white">Turbo de Desempenho para Jogos</h2>
+                            <p class="text-xs sm:text-sm text-gray-400 max-w-2xl">Selecione as otimizações desejadas para reduzir latência, liberar RAM e ganhar FPS. Por segurança do navegador, você pode simular o impacto aqui e <strong class="text-gray-200">baixar ou copiar o script `.bat`</strong> para rodar localmente no Windows como Administrador.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button onclick="selectAllOptimizations(true)" class="px-3 py-2 rounded-xl bg-nexus-800 hover:bg-nexus-750 text-gray-200 text-xs font-semibold border border-white/10 transition">Marcar Todas</button>
+                            <button onclick="runOptimizerSimulation()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-violet-500 text-white text-xs font-bold shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 transition">
+                                <i data-lucide="rocket" class="w-4 h-4"></i> Aplicar Otimizações
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Métricas Estimadas -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 pt-5 border-t border-white/10">
+                        <div class="bg-nexus-950/70 rounded-xl p-3.5 border border-white/5 flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="gauge" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-gray-400">Ganho Estimado</p>
+                                <p id="optEstFps" class="text-lg font-extrabold text-emerald-400">+0% FPS</p>
+                            </div>
+                        </div>
+                        <div class="bg-nexus-950/70 rounded-xl p-3.5 border border-white/5 flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="wifi" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-gray-400">Redução de Ping</p>
+                                <p id="optEstPing" class="text-lg font-extrabold text-cyan-400">0 ms</p>
+                            </div>
+                        </div>
+                        <div class="bg-nexus-950/70 rounded-xl p-3.5 border border-white/5 flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-violet-500/15 text-violet-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="cpu" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-gray-400">RAM / Lixo Liberável</p>
+                                <p id="optEstRam" class="text-lg font-extrabold text-violet-300">0 MB</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grade de Otimizações -->
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="optimizerCardsGrid">
+                    <!-- Renderizado via JS -->
+                </div>
+
+                <!-- Exportação de Script Windows (.bat) & Log -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Script Gerado -->
+                    <div class="bg-nexus-900 border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="terminal" class="w-4 h-4 text-cyan-400"></i>
+                                <h3 class="text-sm font-bold text-white">Script Local (Windows .bat)</h3>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="copyOptimizerScript()" class="px-2.5 py-1.5 rounded-lg bg-nexus-800 hover:bg-nexus-750 text-gray-200 text-[11px] font-semibold border border-white/10 flex items-center gap-1 transition">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar
+                                </button>
+                                <button onclick="downloadOptimizerScript()" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold flex items-center gap-1 transition">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar .bat
+                                </button>
+                            </div>
+                        </div>
+                        <pre id="optimizerScriptOutput" class="bg-nexus-950 border border-white/5 rounded-xl p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-56 whitespace-pre-wrap leading-relaxed"></pre>
+                    </div>
+
+                    <!-- Console de Log -->
+                    <div class="bg-nexus-900 border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="activity" class="w-4 h-4 text-violet-400"></i>
+                                <h3 class="text-sm font-bold text-white">Log de Execução</h3>
+                            </div>
+                            <button onclick="clearOptimizerLog()" class="text-[11px] text-gray-400 hover:text-white transition">Limpar</button>
+                        </div>
+                        <div id="optimizerLog" class="bg-nexus-950 border border-white/5 rounded-xl p-3 text-[11px] font-mono text-gray-300 overflow-y-auto max-h-56 space-y-1.5 flex-1">
+                            <p class="text-gray-500">[Sistema] Selecione as opções acima e clique em "Aplicar Otimizações" ou baixe o script .bat.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 4. PAINEL DIREITO RETRÁTIL: MEMBROS ONLINE/OFFLINE -->
+        <aside id="membersPanel" class="hidden xl:flex flex-col w-[240px] bg-nexus-900 border-l border-white/5 shrink-0 overflow-y-auto p-3 space-y-5">
+            <div>
+                <h3 class="text-[11px] font-bold uppercase tracking-wider text-gray-400 px-2 mb-2">Online — <span id="onlineCount">4</span></h3>
+                <div id="onlineMembersList" class="space-y-1"></div>
+            </div>
+            <div>
+                <h3 class="text-[11px] font-bold uppercase tracking-wider text-gray-400 px-2 mb-2">Offline — <span id="offlineCount">2</span></h3>
+                <div id="offlineMembersList" class="space-y-1"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ================= MODAIS ================= -->
+
+    <!-- Modal: Criar Novo Servidor/Grupo -->
+    <div id="modalServer" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-nexus-900 border border-white/10 rounded-2xl w-full max-w-md p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white">Criar Novo Servidor / Grupo</h3>
+                <button onclick="closeModal('modalServer')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-gray-400 mb-4">Crie um espaço exclusivo para conversar com amigos, organizar jogos ou fazer reuniões com transmissão de tela.</p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Nome do Servidor</label>
+                    <input id="newServerName" type="text" placeholder="Ex: Squad da Noite" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Sigla ou Emoji</label>
+                    <input id="newServerIcon" type="text" maxlength="2" placeholder="🚀" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModal('modalServer')" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:bg-nexus-800">Cancelar</button>
+                <button onclick="createServer()" class="px-5 py-2 rounded-xl text-xs font-bold bg-nexus-accent hover:bg-nexus-accentHover text-white">Criar Servidor</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Criar Novo Canal -->
+    <div id="modalChannel" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-nexus-900 border border-white/10 rounded-2xl w-full max-w-md p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white">Criar Novo Canal</h3>
+                <button onclick="closeModal('modalChannel')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1.5">Tipo do Canal</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="channelType" value="text" checked class="peer sr-only">
+                            <div class="p-3 rounded-xl border border-white/10 bg-nexus-950 peer-checked:border-nexus-accent peer-checked:bg-nexus-accent/10 flex items-center gap-2 text-xs font-semibold">
+                                <i data-lucide="hash" class="w-4 h-4 text-gray-400"></i> Texto
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="channelType" value="voice" class="peer sr-only">
+                            <div class="p-3 rounded-xl border border-white/10 bg-nexus-950 peer-checked:border-nexus-accent peer-checked:bg-nexus-accent/10 flex items-center gap-2 text-xs font-semibold">
+                                <i data-lucide="volume-2" class="w-4 h-4 text-gray-400"></i> Voz & Stream
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Nome do Canal</label>
+                    <input id="newChannelName" type="text" placeholder="Ex: clips-epicos" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModal('modalChannel')" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:bg-nexus-800">Cancelar</button>
+                <button onclick="createChannel()" class="px-5 py-2 rounded-xl text-xs font-bold bg-nexus-accent hover:bg-nexus-accentHover text-white">Criar Canal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Editar Perfil -->
+    <div id="modalProfile" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-nexus-900 border border-white/10 rounded-2xl w-full max-w-md p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white">Seu Perfil</h3>
+                <button onclick="closeModal('modalProfile')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="flex items-center gap-4 mb-5 p-3 rounded-xl bg-nexus-950 border border-white/5">
+                <img id="profileModalAvatar" src="https://api.dicebear.com/9.x/avataaars/svg?seed=Lucas&backgroundColor=6366f1" class="w-14 h-14 rounded-full bg-nexus-800">
+                <div>
+                    <p class="text-sm font-bold text-white" id="profileModalPreviewName">Você</p>
+                    <p class="text-xs text-emerald-400">Personalize como os amigos te veem</p>
+                </div>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Nome de exibição</label>
+                    <input id="profileNameInput" type="text" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Status personalizado</label>
+                    <select id="profileStatusSelect" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                        <option value="online">🟢 Online • Disponível</option>
+                        <option value="away">🟡 Ausente • Volto já</option>
+                        <option value="dnd">🔴 Não perturbe • Em ranked</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Jogando agora (Rich Presence)</label>
+                    <select id="profileGameSelect" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                        <option value="Valorant • Competitivo">🎮 Valorant • Competitivo</option>
+                        <option value="CS2 • Inferno">🔫 CS2 • Inferno</option>
+                        <option value="Minecraft • Survival">⛏️ Minecraft • Survival</option>
+                        <option value="League of Legends • Ranked">⚔️ League of Legends • Ranked</option>
+                        <option value="GTA RP • Online">🚗 GTA RP • Online</option>
+                        <option value="Disponível para squad">✨ Disponível para squad</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModal('modalProfile')" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:bg-nexus-800">Cancelar</button>
+                <button onclick="saveProfile()" class="px-5 py-2 rounded-xl text-xs font-bold bg-nexus-accent hover:bg-nexus-accentHover text-white">Salvar Alterações</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Conta & Sincronização na Nuvem -->
+    <div id="modalAuth" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-nexus-900 border border-white/10 rounded-2xl w-full max-w-md p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-nexus-accent/20 text-nexus-accent flex items-center justify-center">
+                        <i data-lucide="cloud" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">Conta & Nuvem</h3>
+                </div>
+                <button onclick="closeModal('modalAuth')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="p-3 rounded-xl bg-nexus-950 border border-white/5 mb-4 text-xs">
+                <p class="text-gray-400 mb-1">Status atual da sessão:</p>
+                <p id="authSessionInfo" class="font-semibold text-emerald-400 break-all">Conectando ao servidor...</p>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">E-mail</label>
+                    <input id="authEmail" type="email" placeholder="voce@exemplo.com" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Senha</label>
+                    <input id="authPassword" type="password" placeholder="Mínimo 6 caracteres" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mt-4">
+                <button onclick="loginWithEmail()" class="py-2.5 rounded-xl bg-nexus-accent hover:bg-nexus-accentHover text-white text-xs font-bold transition">Entrar</button>
+                <button onclick="signupWithEmail()" class="py-2.5 rounded-xl bg-nexus-800 hover:bg-nexus-700 text-white text-xs font-bold transition">Criar Conta</button>
+            </div>
+
+            <div class="relative my-4">
+                <div class="border-t border-white/10"></div>
+                <span class="absolute left-1/2 -translate-x-1/2 -top-2.5 bg-nexus-900 px-2 text-[10px] uppercase text-gray-500 font-bold">ou</span>
+            </div>
+
+            <button onclick="loginAsGuest()" class="w-full py-2.5 rounded-xl border border-white/10 bg-nexus-950 hover:bg-nexus-800 text-gray-200 text-xs font-semibold transition flex items-center justify-center gap-2">
+                <i data-lucide="user-round" class="w-4 h-4 text-emerald-400"></i>
+                Continuar como Convidado
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal: Info do Servidor -->
+    <div id="modalServerInfo" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-nexus-900 border border-white/10 rounded-2xl w-full max-w-sm p-6 shadow-2xl fade-in text-center">
+            <h3 id="infoServerName" class="text-lg font-bold text-white mb-1">Nexus Brasil</h3>
+            <p class="text-xs text-gray-400 mb-4">Comunidade ativa para conversas, jogos e calls em HD.</p>
+            <div class="bg-nexus-950 p-3 rounded-xl border border-white/5 mb-4">
+                <p class="text-[10px] uppercase tracking-wider text-gray-500 font-bold mb-1">Link de Convite</p>
+                <p class="text-xs text-indigo-400 font-mono">nexuschat.app/convite/brasil</p>
+            </div>
+            <button onclick="closeModal('modalServerInfo')" class="w-full py-2.5 rounded-xl bg-nexus-accent hover:bg-nexus-accentHover text-white text-xs font-bold">Fechar</button>
+        </div>
+    </div>
+
+    <!-- Modal: Busca Rápida -->
+    <div id="modalQuickSearch" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-nexus-900 border border-white/10 rounded-2xl w-full max-w-md p-4 shadow-2xl fade-in">
+            <div class="flex items-center gap-2 border-b border-white/10 pb-3">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400"></i>
+                <input id="quickSearchInput" type="text" placeholder="Digite o nome de um canal ou amigo..." oninput="filterQuickSearch()" class="flex-1 bg-transparent text-sm text-white focus:outline-none">
+                <button onclick="closeModal('modalQuickSearch')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="quickSearchResults" class="mt-3 max-h-60 overflow-y-auto space-y-1 text-xs text-gray-300"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Procurar Duo / Squad (LFG) -->
+    <div id="modalLFG" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-nexus-900 border border-violet-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600/30 to-cyan-500/30 text-cyan-300 flex items-center justify-center border border-cyan-400/20">
+                        <i data-lucide="swords" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">Procurar Duo / Squad</h3>
+                </div>
+                <button onclick="closeModal('modalLFG')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-gray-400 mb-4">Envie um card interativo no chat atual para chamar amigos e fechar seu time mais rápido.</p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Jogo</label>
+                    <select id="lfgGame" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                        <option value="Valorant">Valorant</option>
+                        <option value="Counter-Strike 2">Counter-Strike 2</option>
+                        <option value="Minecraft Survival">Minecraft Survival</option>
+                        <option value="League of Legends">League of Legends</option>
+                        <option value="Fortnite">Fortnite</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 mb-1">Modo</label>
+                        <input id="lfgMode" type="text" value="Competitivo" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 mb-1">Vagas abertas</label>
+                        <select id="lfgSlots" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                            <option value="1 vaga (Duo)">1 vaga (Duo)</option>
+                            <option value="2 vagas (Trio)">2 vagas (Trio)</option>
+                            <option value="3 vagas (Squad)">3 vagas (Squad)</option>
+                            <option value="4 vagas (Fechar 5)">4 vagas (Fechar 5)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Observação / Elo</label>
+                    <input id="lfgNote" type="text" placeholder="Ex: Platina+, só com microfone na call!" class="w-full px-3 py-2.5 rounded-xl bg-nexus-950 border border-white/10 text-sm text-white focus:outline-none focus:border-nexus-accent">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeModal('modalLFG')" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:bg-nexus-800">Cancelar</button>
+                <button onclick="sendLFGCard()" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white shadow-lg shadow-violet-600/20">Publicar Card LFG</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-nexus-900 border border-white/10 text-white text-xs font-semibold shadow-2xl flex items-center gap-2 fade-in">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastText">Ação concluída!</span>
+    </div>
+
+    <!-- ================= LÓGICA DA APLICAÇÃO ================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            getDoc,
+            onSnapshot,
+            collection,
+            addDoc
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuração do ambiente Firebase
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        let app, auth, db;
+        let currentUser = null;
+        let unsubscribeMessages = null;
+        let unsubscribeServers = null;
+
+        function setCloudStatus(text, color = 'emerald') {
+            const btn = document.getElementById('cloudStatusBtn');
+            const dot = document.getElementById('cloudStatusDot');
+            const label = document.getElementById('cloudStatusText');
+            if (!btn || !dot || !label) return;
+            label.textContent = text;
+            const palette = {
+                emerald: { dot: 'bg-emerald-400', text: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/20' },
+                amber: { dot: 'bg-amber-400 animate-pulse', text: 'text-amber-300', bg: 'bg-amber-500/10 border-amber-500/20' },
+                red: { dot: 'bg-red-400', text: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' }
+            };
+            const p = palette[color] || palette.emerald;
+            dot.className = `w-1.5 h-1.5 rounded-full ${p.dot}`;
+            btn.className = `hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ${p.bg} ${p.text}`;
+        }
+
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                setCloudStatus('Modo Local', 'amber');
+                return;
+            }
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                setCloudStatus('Sincronizando...', 'amber');
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        currentUser = user;
+                        document.getElementById('authSessionInfo').textContent = user.isAnonymous
+                            ? `Convidado • ID: ${user.uid}`
+                            : `${user.email} • ID: ${user.uid}`;
+                        await loadUserProfileFromCloud(user.uid);
+                        subscribeCloudServers();
+                        subscribeCloudMessages(state.activeChannelId);
+                        setCloudStatus('Sincronizado', 'emerald');
+                    }
+                });
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.error('Erro ao inicializar Firebase:', err);
+                setCloudStatus('Offline (Local)', 'amber');
+            }
+        }
+
+        async function loadUserProfileFromCloud(uid) {
+            if (!db || !uid) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'users', uid, 'profile', 'main');
+                const snap = await getDoc(ref);
+                if (snap.exists()) {
+                    const data = snap.data();
+                    state.user.name = data.name || state.user.name;
+                    state.user.status = data.status || state.user.status;
+                    applyProfileUI();
+                } else {
+                    await setDoc(ref, {
+                        name: state.user.name,
+                        status: state.user.status,
+                        avatar: state.user.avatar,
+                        updatedAt: Date.now()
+                    });
+                }
+            } catch (err) {
+                console.error('Erro ao carregar perfil:', err);
+            }
+        }
+
+        function subscribeCloudServers() {
+            if (!db || !currentUser) return;
+            if (unsubscribeServers) unsubscribeServers();
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'servers');
+            unsubscribeServers = onSnapshot(colRef, (snapshot) => {
+                if (snapshot.empty) {
+                    // Semeia os servidores iniciais uma vez
+                    state.servers.forEach(s => {
+                        setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'servers', s.id), s).catch(() => {});
+                    });
+                    return;
+                }
+                const cloudServers = [];
+                snapshot.forEach(d => cloudServers.push(d.data()));
+                state.servers = cloudServers;
+                renderServers();
+                renderSidebar();
+            }, (err) => {
+                console.error('Erro ao escutar servidores:', err);
+            });
+        }
+
+        function subscribeCloudMessages(channelId) {
+            if (!db || !currentUser || !channelId) return;
+            if (unsubscribeMessages) unsubscribeMessages();
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'messages');
+            unsubscribeMessages = onSnapshot(colRef, (snapshot) => {
+                const list = [];
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (data.channelId === channelId) {
+                        list.push({ ...data, id: data.msgId || d.id });
+                    }
+                });
+                if (list.length > 0) {
+                    list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                    state.messages[channelId] = list;
+                    renderMessages();
+                }
+            }, (err) => {
+                console.error('Erro ao escutar mensagens:', err);
+            });
+        }
+
+        window.loginWithEmail = async function() {
+            if (!auth) return showToast('Nuvem indisponível no modo local.');
+            const email = document.getElementById('authEmail').value.trim();
+            const pass = document.getElementById('authPassword').value;
+            if (!email || !pass) return showToast('Preencha e-mail e senha.');
+            try {
+                await signInWithEmailAndPassword(auth, email, pass);
+                closeModal('modalAuth');
+                showToast('Login realizado com sucesso!');
+            } catch (e) {
+                showToast('Erro ao entrar: verifique e-mail e senha.');
+            }
+        };
+
+        window.signupWithEmail = async function() {
+            if (!auth) return showToast('Nuvem indisponível no modo local.');
+            const email = document.getElementById('authEmail').value.trim();
+            const pass = document.getElementById('authPassword').value;
+            if (!email || pass.length < 6) return showToast('Use um e-mail válido e senha com 6+ dígitos.');
+            try {
+                await createUserWithEmailAndPassword(auth, email, pass);
+                closeModal('modalAuth');
+                showToast('Conta criada e sincronizada!');
+            } catch (e) {
+                showToast('Não foi possível criar a conta.');
+            }
+        };
+
+        window.loginAsGuest = async function() {
+            if (!auth) return closeModal('modalAuth');
+            try {
+                await signInAnonymously(auth);
+                closeModal('modalAuth');
+                showToast('Conectado como convidado!');
+            } catch (e) {
+                showToast('Erro ao conectar como convidado.');
+            }
+        };
+
+        // Estado Global do Aplicativo
+        const state = {
+            user: {
+                name: 'Lucas Silva',
+                tag: '#0421',
+                level: 42,
+                status: 'online',
+                game: 'Valorant • Competitivo',
+                statusText: '🎮 Valorant • Competitivo',
+                avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Lucas&backgroundColor=7c3aed',
+                muted: false,
+                deafened: false
+            },
+            activeServerId: 'esquadrao-alpha',
+            activeChannelId: 'lobby-geral',
+            activeCallChannelId: null,
+            isCameraOn: false,
+            isScreenSharing: false,
+            localAudioStream: null,
+            localVideoStream: null,
+            localScreenStream: null,
+            replyingTo: null,
+            pendingAttachment: null,
+            soundEnabled: true,
+            servers: [
+                {
+                    id: 'esquadrao-alpha',
+                    name: 'Esquadrão Alpha',
+                    icon: '⚔️',
+                    color: 'from-violet-600 to-cyan-500',
+                    channels: [
+                        { id: 'lobby-geral', name: 'lobby-geral', type: 'text', topic: 'Resenha geral do esquadrão, avisos e partidas.' },
+                        { id: 'lfg-duo-squad', name: 'lfg-duo-squad', type: 'text', topic: 'Use o botão "Procurar Duo" para fechar squad rápido.' },
+                        { id: 'clipes-e-jogadas', name: 'clipes-e-jogadas', type: 'text', topic: 'Mande seus melhores clipes, aces e highlights.' },
+                        { id: 'builds-e-guias', name: 'builds-e-guias', type: 'text', topic: 'Dicas, configs, miras e loadouts.' },
+                        { id: 'call-ranked', name: 'Call Ranked', type: 'voice', topic: 'Foco total nas ranqueadas • Servidor SP.' },
+                        { id: 'sala-stream', name: 'Sala de Stream', type: 'voice', topic: 'Compartilhe sua tela em HD para o squad.' }
+                    ]
+                },
+                {
+                    id: 'valorant-br',
+                    name: 'Valorant BR',
+                    icon: '🎯',
+                    color: 'from-rose-500 to-violet-600',
+                    channels: [
+                        { id: 'val-geral', name: 'lobby-geral', type: 'text', topic: 'Comunidade brasileira de Valorant.' },
+                        { id: 'val-lfg', name: 'lfg-duo-squad', type: 'text', topic: 'Encontre duo por elo e função.' },
+                        { id: 'val-call', name: 'Call Ranked', type: 'voice', topic: 'Comunicação limpa para subir de elo.' }
+                    ]
+                },
+                {
+                    id: 'minecraft-survival',
+                    name: 'Minecraft Survival',
+                    icon: '⛏️',
+                    color: 'from-emerald-500 to-cyan-600',
+                    channels: [
+                        { id: 'mc-chat', name: 'lobby-geral', type: 'text', topic: 'Coordenadas, trocas e eventos do servidor.' },
+                        { id: 'mc-voz', name: 'Sala de Stream', type: 'voice', topic: 'Construções e exploração em call.' }
+                    ]
+                }
+            ],
+            dms: [
+                { id: 'dm-ana', name: 'Ana Clara', tag: '#1092', game: 'Valorant • Ascendente', status: 'online', role: 'Admin', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Ana&backgroundColor=ec4899' },
+                { id: 'dm-pedro', name: 'Pedro Henrique', tag: '#8841', game: 'CS2 • Inferno', status: 'online', role: 'Mod', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Pedro&backgroundColor=06b6d4' },
+                { id: 'dm-mari', name: 'Mariana Costa', tag: '#3310', game: 'Minecraft • Survival', status: 'away', role: 'MVP', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Mariana&backgroundColor=f59e0b' },
+                { id: 'dm-rafa', name: 'Rafael Souza', tag: '#5529', game: 'Em chamada • Ranked', status: 'online', role: 'Membro', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Rafael&backgroundColor=10b981' },
+                { id: 'dm-julia', name: 'Júlia Mendes', tag: '#7704', game: 'Offline', status: 'offline', role: 'Membro', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Julia&backgroundColor=64748b' },
+                { id: 'dm-gabriel', name: 'Gabriel Lima', tag: '#2198', game: 'Offline', status: 'offline', role: 'Membro', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Gabriel&backgroundColor=475569' }
+            ],
+            messages: {
+                'lobby-geral': [
+                    { id: 1, author: 'Ana Clara', role: 'Admin', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Ana&backgroundColor=ec4899', time: 'Hoje às 21:40', text: 'Bora fechar o squad hoje à noite! 🚀 Já testaram o novo botão "Procurar Duo" ali em cima?' },
+                    { id: 2, author: 'Pedro Henrique', role: 'Mod', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Pedro&backgroundColor=06b6d4', time: 'Hoje às 21:44', text: 'Tô na Call Ranked com ping liso em 18ms. Só colar quem for jogar!' },
+                    {
+                        id: 3,
+                        author: 'Rafael Souza',
+                        role: 'Membro',
+                        avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Rafael&backgroundColor=10b981',
+                        time: 'Hoje às 22:02',
+                        text: '',
+                        lfg: { game: 'Valorant', mode: 'Competitivo', slots: '1 vaga (Duo)', note: 'Platina 2+, só com microfone na call!' }
+                    }
+                ],
+                'lfg-duo-squad': [
+                    { id: 4, author: 'Rafael Souza', role: 'Membro', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Rafael&backgroundColor=10b981', time: 'Hoje às 20:15', text: 'Alguém on pra fechar squad de CS2 ou Valorant?' }
+                ],
+                'clipes-e-jogadas': [
+                    { id: 5, author: 'Ana Clara', role: 'Admin', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Ana&backgroundColor=ec4899', time: 'Hoje às 18:00', text: '🔥 Mandem aqui os melhores aces e jogadas da semana!' }
+                ],
+                'builds-e-guias': [
+                    { id: 6, author: 'Mariana Costa', role: 'MVP', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Mariana&backgroundColor=f59e0b', time: 'Hoje às 19:22', text: 'Compartilhem seus códigos de mira e configurações de FPS aqui.' }
+                ],
+                'dm-ana': [
+                    { id: 7, author: 'Ana Clara', role: 'Admin', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Ana&backgroundColor=ec4899', time: 'Hoje às 21:55', text: 'Oi! Quando for abrir a transmissão de tela na Sala de Stream, me chama aqui!' }
+                ]
+            }
+        };
+
+        const quickEmojis = ['😀','😂','🔥','🚀','❤️','👍','🎉','🎮','💻','✨','😎','🤝'];
+
+        // ================= INICIALIZAÇÃO =================
+        document.addEventListener('DOMContentLoaded', () => {
+            renderServers();
+            renderSidebar();
+            renderMessages();
+            renderMembersPanel();
+            renderEmojiPicker();
+            lucide.createIcons();
+            initFirebase();
+        });
+
+        // ================= RENDERIZAÇÃO =================
+        function renderServers() {
+            const list = document.getElementById('serversList');
+            list.innerHTML = '';
+            document.getElementById('dmPill').className = state.activeServerId === 'dm'
+                ? 'server-pill absolute left-0 w-1 bg-white rounded-r-full h-9 opacity-100'
+                : 'server-pill absolute left-0 w-1 bg-white rounded-r-full h-0 opacity-0';
+
+            state.servers.forEach(s => {
+                const isActive = s.id === state.activeServerId;
+                const wrap = document.createElement('div');
+                wrap.className = 'relative group flex items-center justify-center w-full';
+                wrap.innerHTML = `
+                    <div class="server-pill absolute left-0 w-1 bg-white rounded-r-full ${isActive ? 'h-9 opacity-100' : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'}"></div>
+                    <button onclick="selectServer('${s.id}')" title="${s.name}"
+                        class="w-12 h-12 flex items-center justify-center text-xl font-bold shadow-lg transition-all duration-200 bg-gradient-to-br ${s.color} ${isActive ? 'rounded-2xl ring-2 ring-white/40' : 'rounded-full hover:rounded-2xl opacity-85 hover:opacity-100'}">
+                        ${s.icon}
+                    </button>
+                `;
+                list.appendChild(wrap);
+            });
+        }
+
+        function renderSidebar() {
+            const isDM = state.activeServerId === 'dm';
+            const server = state.servers.find(s => s.id === state.activeServerId);
+            document.getElementById('currentServerName').textContent = isDM ? 'Mensagens Diretas' : (server?.name || 'NexusChat');
+            document.getElementById('infoServerName').textContent = isDM ? 'Mensagens Diretas' : (server?.name || 'NexusChat');
+
+            document.getElementById('textChannelsSection').classList.toggle('hidden', isDM);
+            document.getElementById('voiceChannelsSection').classList.toggle('hidden', isDM);
+            document.getElementById('dmsSection').classList.toggle('hidden', !isDM);
+
+            if (!isDM && server) {
+                const textList = document.getElementById('textChannelsList');
+                const voiceList = document.getElementById('voiceChannelsList');
+                textList.innerHTML = '';
+                voiceList.innerHTML = '';
+
+                server.channels.forEach(ch => {
+                    const isActive = state.activeChannelId === ch.id;
+                    const isInCall = state.activeCallChannelId === ch.id;
+                    const btn = document.createElement('button');
+                    if (ch.type === 'text') {
+                        btn.onclick = () => selectChannel(ch.id);
+                        btn.className = `w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-sm font-medium transition ${isActive ? 'bg-nexus-750 text-white shadow-sm' : 'text-gray-400 hover:bg-nexus-850 hover:text-gray-200'}`;
+                        btn.innerHTML = `<i data-lucide="hash" class="w-4 h-4 shrink-0 ${isActive ? 'text-nexus-accent' : 'text-gray-500'}"></i><span class="truncate">${ch.name}</span>`;
+                        textList.appendChild(btn);
+                    } else {
+                        btn.onclick = () => joinVoiceChannel(ch.id);
+                        btn.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-medium transition ${isInCall ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/20' : 'text-gray-400 hover:bg-nexus-850 hover:text-gray-200'}`;
+                        btn.innerHTML = `
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i data-lucide="volume-2" class="w-4 h-4 shrink-0 ${isInCall ? 'text-emerald-400' : 'text-gray-500'}"></i>
+                                <span class="truncate">${ch.name}</span>
+                            </div>
+                            ${isInCall ? '<span class="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-md">NO AR</span>' : ''}
+                        `;
+                        voiceList.appendChild(btn);
+                    }
+                });
+            }
+
+            // Lista de DMs (exibida apenas na aba de Mensagens Diretas)
+            if (isDM) {
+                const dmsList = document.getElementById('dmsList');
+                dmsList.innerHTML = '';
+                state.dms.forEach(dm => {
+                    const isActive = state.activeChannelId === dm.id;
+                    const dotColor = dm.status === 'online' ? 'bg-nexus-green' : dm.status === 'away' ? 'bg-nexus-amber' : 'bg-gray-500';
+                    const btn = document.createElement('button');
+                    btn.onclick = () => selectChannel(dm.id, true);
+                    btn.className = `w-full flex items-center gap-2.5 px-2 py-2 rounded-xl text-sm transition ${isActive ? 'bg-nexus-750 text-white' : 'text-gray-400 hover:bg-nexus-850 hover:text-gray-200'}`;
+                    btn.innerHTML = `
+                        <div class="relative shrink-0">
+                            <img src="${dm.avatar}" class="w-8 h-8 rounded-full bg-nexus-800">
+                            <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${dotColor} border-2 border-nexus-900"></span>
+                        </div>
+                        <div class="min-w-0 text-left">
+                            <p class="truncate text-xs font-semibold">${dm.name}</p>
+                            <p class="truncate text-[10px] text-gray-500">${dm.game || dm.status}</p>
+                        </div>
+                    `;
+                    dmsList.appendChild(btn);
+                });
+            }
+
+            lucide.createIcons();
+        }
+
+        function renderMembersPanel() {
+            const online = state.dms.filter(m => m.status !== 'offline');
+            const offline = state.dms.filter(m => m.status === 'offline');
+            document.getElementById('onlineCount').textContent = online.length + 1;
+            document.getElementById('offlineCount').textContent = offline.length;
+
+            const onlineEl = document.getElementById('onlineMembersList');
+            onlineEl.innerHTML = `
+                <div class="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-nexus-850 transition">
+                    <div class="relative shrink-0">
+                        <img src="${state.user.avatar}" class="w-8 h-8 rounded-full bg-nexus-800">
+                        <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-nexus-green border-2 border-nexus-900"></span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1">
+                            <p class="text-xs font-semibold text-white truncate">${state.user.name}</p>
+                            <span class="text-[9px] font-mono text-gray-500">${state.user.tag || '#0421'}</span>
+                        </div>
+                        <p class="text-[10px] text-cyan-300 truncate">🎮 ${state.user.game || 'Disponível'}</p>
+                    </div>
+                </div>
+            `;
+            online.forEach(m => {
+                const dot = m.status === 'online' ? 'bg-nexus-green' : 'bg-nexus-amber';
+                const roleColor = m.role === 'Admin' ? 'text-pink-400' : m.role === 'Mod' ? 'text-cyan-400' : m.role === 'MVP' ? 'text-amber-400' : 'text-gray-400';
+                onlineEl.innerHTML += `
+                    <div onclick="selectChannel('${m.id}', true)" class="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-nexus-850 cursor-pointer transition neon-border-hover">
+                        <div class="relative shrink-0">
+                            <img src="${m.avatar}" class="w-8 h-8 rounded-full bg-nexus-800 border border-white/10">
+                            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ${dot} border-2 border-nexus-900"></span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1">
+                                <p class="text-xs font-medium text-gray-200 truncate">${m.name}</p>
+                                <span class="text-[9px] font-mono text-gray-500">${m.tag || ''}</span>
+                            </div>
+                            <p class="text-[10px] ${roleColor} truncate">${m.game ? '🎮 ' + m.game : m.role}</p>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const offlineEl = document.getElementById('offlineMembersList');
+            offlineEl.innerHTML = offline.map(m => `
+                <div class="flex items-center gap-2.5 px-2 py-1.5 rounded-xl opacity-50 hover:opacity-80 transition">
+                    <img src="${m.avatar}" class="w-8 h-8 rounded-full bg-nexus-800 grayscale">
+                    <p class="text-xs font-medium text-gray-400 truncate">${m.name}</p>
+                </div>
+            `).join('');
+        }
+
+        function renderMessages() {
+            const container = document.getElementById('messagesContainer');
+            const msgs = state.messages[state.activeChannelId] || [];
+
+            // Atualiza cabeçalho
+            const dm = state.dms.find(d => d.id === state.activeChannelId);
+            const server = state.servers.find(s => s.id === state.activeServerId);
+            const ch = server?.channels.find(c => c.id === state.activeChannelId);
+
+            if (dm) {
+                document.getElementById('activeChannelTitle').textContent = dm.name;
+                document.getElementById('activeChannelTopic').textContent = `Conversa privada com ${dm.name}`;
+                document.getElementById('headerIconWrap').innerHTML = `<i data-lucide="at-sign" class="w-5 h-5 text-nexus-accent"></i>`;
+                document.getElementById('messageInput').placeholder = `Enviar mensagem para @${dm.name}...`;
+            } else if (ch) {
+                document.getElementById('activeChannelTitle').textContent = ch.name;
+                document.getElementById('activeChannelTopic').textContent = ch.topic;
+                document.getElementById('headerIconWrap').innerHTML = `<i data-lucide="hash" class="w-5 h-5 text-gray-400"></i>`;
+                document.getElementById('messageInput').placeholder = `Conversar em #${ch.name}...`;
+            }
+
+            if (msgs.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-8 opacity-75">
+                        <div class="w-16 h-16 rounded-2xl bg-nexus-800 flex items-center justify-center mb-3 text-nexus-accent">
+                            <i data-lucide="message-square-dashed" class="w-8 h-8"></i>
+                        </div>
+                        <h3 class="font-bold text-white text-base">Nenhuma mensagem ainda</h3>
+                        <p class="text-xs text-gray-400 mt-1">Seja o primeiro a mandar um oi neste canal!</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = msgs.map(m => `
+                <div class="group flex items-start gap-3.5 hover:bg-nexus-800/40 -mx-2 px-2 py-1.5 rounded-xl transition fade-in">
+                    <img src="${m.avatar}" class="w-10 h-10 rounded-full bg-nexus-800 shrink-0 mt-0.5 border border-white/5">
+                    <div class="flex-1 min-w-0">
+                        ${m.replyTo ? `
+                            <div class="flex items-center gap-1.5 text-[11px] text-gray-400 mb-1 pl-2 border-l-2 border-nexus-accent/60">
+                                <span class="font-semibold text-indigo-300">@${m.replyTo.author}</span>
+                                <span class="truncate max-w-xs">${m.replyTo.text}</span>
+                            </div>
+                        ` : ''}
+                        <div class="flex items-baseline gap-2">
+                            <span class="font-bold text-sm text-white hover:underline cursor-pointer">${m.author}</span>
+                            ${m.role ? `<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/20 text-violet-300">${m.role}</span>` : ''}
+                            <span class="text-[10px] text-gray-500">${m.time}</span>
+                        </div>
+                        ${m.lfg ? `
+                            <div class="mt-2 max-w-md rounded-2xl p-3.5 lfg-card shadow-lg">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                                        <i data-lucide="swords" class="w-3.5 h-3.5"></i> LFG • ${escapeHtml(m.lfg.game)}
+                                    </span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/25 text-violet-200 border border-violet-400/30">${escapeHtml(m.lfg.slots)}</span>
+                                </div>
+                                <p class="text-xs text-gray-200 mb-2"><span class="text-gray-400">Modo:</span> <strong class="text-white">${escapeHtml(m.lfg.mode)}</strong>${m.lfg.note ? ` — ${escapeHtml(m.lfg.note)}` : ''}</p>
+                                <button onclick="joinCallFromHeader('audio')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white text-[11px] font-bold transition flex items-center gap-1.5">
+                                    <i data-lucide="headphones" class="w-3.5 h-3.5"></i> Entrar na Call
+                                </button>
+                            </div>
+                        ` : ''}
+                        ${m.text ? `<p class="text-sm text-gray-200 leading-relaxed break-words mt-0.5">${escapeHtml(m.text)}</p>` : ''}
+                        ${m.image ? `<img src="${m.image}" class="mt-2 max-w-sm max-h-72 rounded-xl border border-cyan-500/25 shadow-xl object-cover">` : ''}
+                    </div>
+                    <button onclick="startReply(${m.id})" title="Responder" class="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg bg-nexus-800 hover:bg-nexus-700 text-gray-300 transition shrink-0">
+                        <i data-lucide="reply" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            container.scrollTop = container.scrollHeight;
+            lucide.createIcons();
+        }
+
+        // ================= NAVEGAÇÃO =================
+        function selectServer(serverId) {
+            state.activeServerId = serverId;
+            if (serverId !== 'dm') {
+                const srv = state.servers.find(s => s.id === serverId);
+                const firstText = srv?.channels.find(c => c.type === 'text');
+                if (firstText) state.activeChannelId = firstText.id;
+            } else {
+                state.activeChannelId = state.dms[0].id;
+            }
+            switchToChatOnly();
+            renderServers();
+            renderSidebar();
+            renderMessages();
+            toggleMobileSidebar(false);
+        }
+
+        function selectChannel(channelId, isDM = false) {
+            if (isDM) {
+                state.activeServerId = 'dm';
+            }
+            state.activeChannelId = channelId;
+            switchToChatOnly();
+            renderServers();
+            renderSidebar();
+            renderMessages();
+            toggleMobileSidebar(false);
+            subscribeCloudMessages(channelId);
+        }
+
+        function switchToChatOnly() {
+            document.getElementById('callView').classList.add('hidden');
+            const optView = document.getElementById('optimizerView');
+            if (optView) {
+                optView.classList.add('hidden');
+                optView.classList.remove('flex');
+            }
+            const optPill = document.getElementById('optimizerPill');
+            if (optPill) optPill.className = 'server-pill absolute left-0 w-1 bg-cyan-400 rounded-r-full h-0 opacity-0';
+            document.getElementById('chatView').classList.remove('hidden');
+        }
+
+        function showCallView() {
+            document.getElementById('chatView').classList.add('hidden');
+            const optView = document.getElementById('optimizerView');
+            if (optView) {
+                optView.classList.add('hidden');
+                optView.classList.remove('flex');
+            }
+            const optPill = document.getElementById('optimizerPill');
+            if (optPill) optPill.className = 'server-pill absolute left-0 w-1 bg-cyan-400 rounded-r-full h-0 opacity-0';
+            document.getElementById('callView').classList.remove('hidden');
+            document.getElementById('callView').classList.add('flex');
+        }
+
+        // ================= OPTIMIZER GAMER (PC) =================
+        const optimizerOptions = [
+            {
+                id: 'temp',
+                title: 'Limpar Temp & Cache',
+                desc: 'Remove arquivos temporários do Windows, Prefetch e cache antigo para liberar espaço e RAM.',
+                icon: 'trash-2',
+                color: 'emerald',
+                fps: 4,
+                ping: 0,
+                ram: 850,
+                enabled: true,
+                cmd: [
+                    'echo [1/6] Limpando arquivos temporarios...',
+                    'del /q /f /s %TEMP%\\* >nul 2>&1',
+                    'del /q /f /s C:\\Windows\\Temp\\* >nul 2>&1',
+                    'del /q /f /s C:\\Windows\\Prefetch\\* >nul 2>&1'
+                ]
+            },
+            {
+                id: 'power',
+                title: 'Plano Alto Desempenho',
+                desc: 'Ativa o plano de energia máximo do Windows para evitar quedas de clock da CPU durante a partida.',
+                icon: 'zap',
+                color: 'amber',
+                fps: 8,
+                ping: 0,
+                ram: 0,
+                enabled: true,
+                cmd: [
+                    'echo [2/6] Ativando plano de energia Alto Desempenho...',
+                    'powercfg -setactive SCHEME_MIN >nul 2>&1'
+                ]
+            },
+            {
+                id: 'dns',
+                title: 'Otimizar Rede & DNS',
+                desc: 'Limpa o cache DNS e reseta sockets para estabilizar a conexão e reduzir picos de ping.',
+                icon: 'wifi',
+                color: 'cyan',
+                fps: 0,
+                ping: 12,
+                ram: 0,
+                enabled: true,
+                cmd: [
+                    'echo [3/6] Limpando cache DNS e otimizando rede...',
+                    'ipconfig /flushdns >nul 2>&1',
+                    'netsh int tcp set global autotuninglevel=normal >nul 2>&1'
+                ]
+            },
+            {
+                id: 'gamemode',
+                title: 'Modo Jogo & GameDVR Off',
+                desc: 'Desativa gravação em segundo plano do Xbox Game Bar para diminuir stutter e uso de GPU.',
+                icon: 'gamepad-2',
+                color: 'violet',
+                fps: 9,
+                ping: 0,
+                ram: 320,
+                enabled: true,
+                cmd: [
+                    'echo [4/6] Desativando GameDVR em segundo plano...',
+                    'reg add "HKCU\\System\\GameConfigStore" /v GameDVR_Enabled /t REG_DWORD /d 0 /f >nul 2>&1',
+                    'reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR" /v AppCaptureEnabled /t REG_DWORD /d 0 /f >nul 2>&1'
+                ]
+            },
+            {
+                id: 'services',
+                title: 'Pausar Telemetria Pesada',
+                desc: 'Interrompe serviços não essenciais como SysMain e Telemetria enquanto você joga.',
+                icon: 'cpu',
+                color: 'rose',
+                fps: 5,
+                ping: 2,
+                ram: 640,
+                enabled: false,
+                cmd: [
+                    'echo [5/6] Pausando servicos em segundo plano (SysMain / DiagTrack)...',
+                    'net stop SysMain >nul 2>&1',
+                    'net stop DiagTrack >nul 2>&1'
+                ]
+            },
+            {
+                id: 'visual',
+                title: 'Reduzir Efeitos Visuais',
+                desc: 'Desativa transparências desnecessárias da barra de tarefas para dar prioridade total ao jogo.',
+                icon: 'monitor',
+                color: 'indigo',
+                fps: 4,
+                ping: 0,
+                ram: 280,
+                enabled: false,
+                cmd: [
+                    'echo [6/6] Desativando transparencia do sistema...',
+                    'reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize" /v EnableTransparency /t REG_DWORD /d 0 /f >nul 2>&1'
+                ]
+            }
+        ];
+
+        function openOptimizerView() {
+            document.getElementById('chatView').classList.add('hidden');
+            document.getElementById('callView').classList.add('hidden');
+            const optView = document.getElementById('optimizerView');
+            optView.classList.remove('hidden');
+            optView.classList.add('flex');
+
+            document.getElementById('activeChannelTitle').textContent = 'Optimizer Gamer';
+            document.getElementById('activeChannelTopic').textContent = 'Otimize seu PC localmente para máximo FPS e menor latência.';
+            document.getElementById('headerIconWrap').innerHTML = `<i data-lucide="zap" class="w-5 h-5 text-cyan-400"></i>`;
+
+            const optPill = document.getElementById('optimizerPill');
+            if (optPill) optPill.className = 'server-pill absolute left-0 w-1 bg-cyan-400 rounded-r-full h-9 opacity-100';
+
+            renderOptimizerCards();
+            updateOptimizerScript();
+            toggleMobileSidebar(false);
+            lucide.createIcons();
+        }
+
+        function renderOptimizerCards() {
+            const grid = document.getElementById('optimizerCardsGrid');
+            if (!grid) return;
+            const colorMap = {
+                emerald: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/25',
+                amber: 'text-amber-400 bg-amber-500/15 border-amber-500/25',
+                cyan: 'text-cyan-400 bg-cyan-500/15 border-cyan-500/25',
+                violet: 'text-violet-400 bg-violet-500/15 border-violet-500/25',
+                rose: 'text-rose-400 bg-rose-500/15 border-rose-500/25',
+                indigo: 'text-indigo-400 bg-indigo-500/15 border-indigo-500/25'
+            };
+
+            let totalFps = 0, totalPing = 0, totalRam = 0;
+            grid.innerHTML = optimizerOptions.map(opt => {
+                if (opt.enabled) {
+                    totalFps += opt.fps;
+                    totalPing += opt.ping;
+                    totalRam += opt.ram;
+                }
+                const c = colorMap[opt.color] || colorMap.cyan;
+                return `
+                    <div onclick="toggleOptimization('${opt.id}')" class="cursor-pointer rounded-2xl p-4 border transition-all flex flex-col gap-3 neon-border-hover ${opt.enabled ? 'bg-nexus-900 border-cyan-500/40 shadow-lg shadow-cyan-500/5' : 'bg-nexus-900/60 border-white/5 opacity-75 hover:opacity-100'}">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${c}">
+                                <i data-lucide="${opt.icon}" class="w-5 h-5"></i>
+                            </div>
+                            <div class="w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${opt.enabled ? 'bg-cyan-500 justify-end' : 'bg-nexus-750 justify-start'}">
+                                <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-white">${opt.title}</h4>
+                            <p class="text-[11px] text-gray-400 mt-1 leading-relaxed">${opt.desc}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 mt-auto pt-1">
+                            ${opt.fps ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300">+${opt.fps}% FPS</span>` : ''}
+                            ${opt.ping ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-300">-${opt.ping} ms</span>` : ''}
+                            ${opt.ram ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-300">~${opt.ram} MB</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('optEstFps').textContent = `+${totalFps}% FPS`;
+            document.getElementById('optEstPing').textContent = totalPing ? `-${totalPing} ms` : '0 ms';
+            document.getElementById('optEstRam').textContent = totalRam ? `${totalRam} MB` : '0 MB';
+            lucide.createIcons();
+        }
+
+        function toggleOptimization(id) {
+            const opt = optimizerOptions.find(o => o.id === id);
+            if (!opt) return;
+            opt.enabled = !opt.enabled;
+            renderOptimizerCards();
+            updateOptimizerScript();
+        }
+
+        function selectAllOptimizations(val) {
+            optimizerOptions.forEach(o => o.enabled = val);
+            renderOptimizerCards();
+            updateOptimizerScript();
+        }
+
+        function updateOptimizerScript() {
+            const selected = optimizerOptions.filter(o => o.enabled);
+            const lines = [
+                '@echo off',
+                'title NexusChat Optimizer Gamer',
+                'color 0B',
+                'echo ==========================================',
+                'echo    NEXUSCHAT OPTIMIZER - MODO GAMER',
+                'echo ==========================================',
+                ''
+            ];
+            if (selected.length === 0) {
+                lines.push('echo Nenhuma otimizacao selecionada.');
+            } else {
+                selected.forEach(o => {
+                    lines.push(...o.cmd, '');
+                });
+            }
+            lines.push('echo Otimizacao concluida com sucesso! Bom jogo!');
+            lines.push('pause');
+            const out = document.getElementById('optimizerScriptOutput');
+            if (out) out.textContent = lines.join('\n');
+        }
+
+        function addOptimizerLog(msg, color = 'text-gray-300') {
+            const log = document.getElementById('optimizerLog');
+            if (!log) return;
+            const now = new Date();
+            const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+            const p = document.createElement('p');
+            p.className = color;
+            p.textContent = `[${time}] ${msg}`;
+            log.appendChild(p);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function clearOptimizerLog() {
+            const log = document.getElementById('optimizerLog');
+            if (log) log.innerHTML = '<p class="text-gray-500">[Sistema] Log limpo.</p>';
+        }
+
+        function runOptimizerSimulation() {
+            const selected = optimizerOptions.filter(o => o.enabled);
+            if (selected.length === 0) return showToast('Selecione pelo menos uma otimização.');
+            addOptimizerLog(`Iniciando ${selected.length} otimizações selecionadas...`, 'text-cyan-300');
+            selected.forEach((opt, i) => {
+                setTimeout(() => {
+                    addOptimizerLog(`✔ ${opt.title} preparada no script local.`, 'text-emerald-400');
+                    if (i === selected.length - 1) {
+                        addOptimizerLog('Pronto! Clique em "Baixar .bat" e execute como Administrador no PC.', 'text-violet-300 font-bold');
+                        showToast('Script otimizado pronto para baixar!');
+                    }
+                }, (i + 1) * 350);
+            });
+        }
+
+        function copyOptimizerScript() {
+            const text = document.getElementById('optimizerScriptOutput')?.textContent || '';
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Script .bat copiado para a área de transferência!');
+        }
+
+        function downloadOptimizerScript() {
+            const text = document.getElementById('optimizerScriptOutput')?.textContent || '';
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'nexuschat-optimizer.bat';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            addOptimizerLog('Arquivo nexuschat-optimizer.bat baixado com sucesso.', 'text-emerald-400');
+            showToast('Download iniciado: nexuschat-optimizer.bat');
+        }
+
+        // ================= CHAT: ENVIO, EMOJI, IMAGEM, REPLY =================
+        function sendMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+            if (!text && !state.pendingAttachment) return;
+
+            if (!state.messages[state.activeChannelId]) state.messages[state.activeChannelId] = [];
+            const now = new Date();
+            const timeStr = `Hoje às ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            const newMsg = {
+                id: Date.now(),
+                msgId: Date.now(),
+                channelId: state.activeChannelId,
+                author: state.user.name,
+                role: 'Você',
+                avatar: state.user.avatar,
+                time: timeStr,
+                text,
+                image: state.pendingAttachment ? state.pendingAttachment.url : null,
+                replyTo: state.replyingTo ? { author: state.replyingTo.author, text: state.replyingTo.text || '[Imagem]' } : null,
+                createdAt: Date.now()
+            };
+
+            state.messages[state.activeChannelId].push(newMsg);
+            if (db && currentUser) {
+                addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'messages'), newMsg).catch(() => {});
+            }
+
+            playSFX('message');
+            input.value = '';
+            cancelReply();
+            clearAttachment();
+            renderMessages();
+        }
+
+        function sendLFGCard() {
+            const game = document.getElementById('lfgGame').value;
+            const mode = document.getElementById('lfgMode').value.trim() || 'Competitivo';
+            const slots = document.getElementById('lfgSlots').value;
+            const note = document.getElementById('lfgNote').value.trim();
+
+            if (!state.messages[state.activeChannelId]) state.messages[state.activeChannelId] = [];
+            const now = new Date();
+            const timeStr = `Hoje às ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            const newMsg = {
+                id: Date.now(),
+                msgId: Date.now(),
+                channelId: state.activeChannelId,
+                author: state.user.name,
+                role: 'Você',
+                avatar: state.user.avatar,
+                time: timeStr,
+                text: '',
+                lfg: { game, mode, slots, note },
+                createdAt: Date.now()
+            };
+
+            state.messages[state.activeChannelId].push(newMsg);
+            if (db && currentUser) {
+                addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'messages'), newMsg).catch(() => {});
+            }
+            document.getElementById('lfgNote').value = '';
+            closeModal('modalLFG');
+            renderMessages();
+            playSFX('lfg');
+            showToast('Card LFG publicado no chat!');
+        }
+
+        function startReply(msgId) {
+            const msgs = state.messages[state.activeChannelId] || [];
+            const found = msgs.find(m => m.id === msgId);
+            if (!found) return;
+            state.replyingTo = found;
+            document.getElementById('replyAuthor').textContent = found.author;
+            document.getElementById('replySnippet').textContent = found.text || '[Imagem]';
+            document.getElementById('replyBar').classList.remove('hidden');
+            document.getElementById('messageInput').focus();
+        }
+
+        function cancelReply() {
+            state.replyingTo = null;
+            document.getElementById('replyBar').classList.add('hidden');
+        }
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                state.pendingAttachment = { name: file.name, url: ev.target.result };
+                document.getElementById('attachmentPreviewImg').src = ev.target.result;
+                document.getElementById('attachmentPreviewName').textContent = file.name;
+                document.getElementById('attachmentPreviewBar').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function clearAttachment() {
+            state.pendingAttachment = null;
+            document.getElementById('attachmentPreviewBar').classList.add('hidden');
+        }
+
+        function renderEmojiPicker() {
+            const picker = document.getElementById('emojiPicker');
+            picker.innerHTML = quickEmojis.map(em => `
+                <button type="button" onclick="insertEmoji('${em}')" class="w-9 h-9 rounded-lg hover:bg-nexus-800 text-lg flex items-center justify-center transition">${em}</button>
+            `).join('');
+        }
+
+        function toggleEmojiPicker() {
+            document.getElementById('emojiPicker').classList.toggle('hidden');
+        }
+
+        function insertEmoji(em) {
+            const input = document.getElementById('messageInput');
+            input.value += em;
+            input.focus();
+        }
+
+        // ================= CHAMADA DE VOZ, VÍDEO & SCREEN SHARE REAL =================
+        async function joinVoiceChannel(channelId) {
+            state.activeCallChannelId = channelId;
+            const server = state.servers.find(s => s.id === state.activeServerId);
+            const ch = server?.channels.find(c => c.id === channelId);
+
+            document.getElementById('voiceStatusBar').classList.remove('hidden');
+            document.getElementById('voiceStatusChannelName').textContent = ch ? ch.name : 'Sala de Voz';
+            document.getElementById('callLocalName').textContent = state.user.name + ' (Você)';
+            document.getElementById('callLocalAvatar').src = state.user.avatar;
+
+            renderSimulatedParticipants();
+            showCallView();
+            renderSidebar();
+            playSFX('joinCall');
+            showToast(`Conectado em ${ch ? ch.name : 'Sala de Voz'}!`);
+
+            // Tenta ativar microfone automaticamente (sem travar se o usuário negar)
+            try {
+                if (!state.localAudioStream && navigator.mediaDevices?.getUserMedia) {
+                    state.localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                }
+            } catch (err) {
+                showCallWarning('Microfone não autorizado pelo navegador. Você continua conectado em modo ouvinte.');
+            }
+        }
+
+        function joinCallFromHeader(mode) {
+            const server = state.servers.find(s => s.id === state.activeServerId);
+            const firstVoice = server?.channels.find(c => c.type === 'voice');
+            const targetId = state.activeCallChannelId || firstVoice?.id || 'voz-1';
+            joinVoiceChannel(targetId).then(() => {
+                if (mode === 'video' && !state.isCameraOn) toggleCamera();
+                if (mode === 'screen' && !state.isScreenSharing) toggleScreenShare();
+            });
+        }
+
+        function renderSimulatedParticipants() {
+            const grid = document.getElementById('participantsGrid');
+            // Mantém apenas o card local
+            const localCard = document.getElementById('localParticipantCard');
+            grid.innerHTML = '';
+            grid.appendChild(localCard);
+
+            const demoUsers = [
+                { name: 'Ana Clara', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Ana&backgroundColor=ec4899', speaking: true },
+                { name: 'Pedro Henrique', avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Pedro&backgroundColor=06b6d4', speaking: false }
+            ];
+
+            demoUsers.forEach(u => {
+                const card = document.createElement('div');
+                card.className = `relative bg-nexus-900 rounded-2xl border-2 ${u.speaking ? 'speaking-ring' : 'border-nexus-800'} overflow-hidden aspect-video flex flex-col items-center justify-center shadow-lg`;
+                card.innerHTML = `
+                    <img src="${u.avatar}" class="w-20 h-20 rounded-full border-2 border-white/10 bg-nexus-800 shadow-lg">
+                    <div class="absolute bottom-3 left-3">
+                        <span class="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur text-xs font-semibold text-white flex items-center gap-1.5">
+                            ${u.name}
+                            <i data-lucide="mic" class="w-3.5 h-3.5 ${u.speaking ? 'text-emerald-400' : 'text-gray-400'}"></i>
+                        </span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function toggleMic() {
+            state.user.muted = !state.user.muted;
+            if (state.localAudioStream) {
+                state.localAudioStream.getAudioTracks().forEach(t => t.enabled = !state.user.muted);
+            }
+            const icon = state.user.muted ? 'mic-off' : 'mic';
+            const colorClass = state.user.muted ? 'text-red-400' : 'text-gray-300';
+
+            document.getElementById('btnUserMic').innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 ${colorClass}"></i>`;
+            document.getElementById('btnCallMic').innerHTML = `<i data-lucide="${icon}" class="w-5 h-5"></i>`;
+            document.getElementById('btnCallMic').className = state.user.muted
+                ? 'w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/40 text-red-400 flex items-center justify-center transition shadow-md'
+                : 'w-12 h-12 rounded-2xl bg-nexus-800 hover:bg-nexus-700 text-white flex items-center justify-center transition shadow-md';
+            document.getElementById('callLocalMicIcon').innerHTML = `<i data-lucide="${icon}" class="w-3.5 h-3.5 ${state.user.muted ? 'text-red-400' : 'text-emerald-400'}"></i>`;
+            playSFX(state.user.muted ? 'mute' : 'unmute');
+            lucide.createIcons();
+        }
+
+        function toggleDeafen() {
+            state.user.deafened = !state.user.deafened;
+            document.getElementById('btnUserDeafen').innerHTML = `<i data-lucide="${state.user.deafened ? 'volume-x' : 'headphones'}" class="w-4 h-4 ${state.user.deafened ? 'text-red-400' : 'text-gray-300'}"></i>`;
+            lucide.createIcons();
+            showToast(state.user.deafened ? 'Áudio desativado' : 'Áudio reativado');
+        }
+
+        async function toggleCamera() {
+            const videoEl = document.getElementById('localCameraVideo');
+            const fallback = document.getElementById('localAvatarFallback');
+            const btn = document.getElementById('btnCallCam');
+
+            if (state.isCameraOn) {
+                if (state.localVideoStream) {
+                    state.localVideoStream.getTracks().forEach(t => t.stop());
+                    state.localVideoStream = null;
+                }
+                videoEl.srcObject = null;
+                videoEl.classList.add('hidden');
+                fallback.classList.remove('hidden');
+                state.isCameraOn = false;
+                btn.innerHTML = `<i data-lucide="video-off" class="w-5 h-5"></i>`;
+                btn.classList.remove('bg-emerald-600');
+                lucide.createIcons();
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                state.localVideoStream = stream;
+                videoEl.srcObject = stream;
+                videoEl.classList.remove('hidden');
+                fallback.classList.add('hidden');
+                state.isCameraOn = true;
+                hideCallWarning();
+                btn.innerHTML = `<i data-lucide="video" class="w-5 h-5"></i>`;
+                btn.classList.add('bg-emerald-600');
+                lucide.createIcons();
+            } catch (err) {
+                showCallWarning('Não foi possível acessar a câmera. Verifique as permissões do navegador.');
+            }
+        }
+
+        async function toggleScreenShare() {
+            const stage = document.getElementById('screenShareStage');
+            const screenVideo = document.getElementById('localScreenVideo');
+            const badge = document.getElementById('callLocalScreenBadge');
+
+            if (!state.activeCallChannelId) {
+                joinCallFromHeader('screen');
+                return;
+            }
+
+            if (state.isScreenSharing) {
+                stopScreenShare();
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                state.localScreenStream = stream;
+                screenVideo.srcObject = stream;
+                stage.classList.remove('hidden');
+                badge.classList.remove('hidden');
+                state.isScreenSharing = true;
+                hideCallWarning();
+                playSFX('screenShare');
+                showToast('Transmissão de tela iniciada! 🔴');
+
+                stream.getVideoTracks()[0].addEventListener('ended', () => {
+                    stopScreenShare();
+                });
+            } catch (err) {
+                showCallWarning('Transmissão de tela cancelada ou bloqueada pelo navegador.');
+            }
+        }
+
+        function stopScreenShare() {
+            if (state.localScreenStream) {
+                state.localScreenStream.getTracks().forEach(t => t.stop());
+                state.localScreenStream = null;
+            }
+            document.getElementById('localScreenVideo').srcObject = null;
+            document.getElementById('screenShareStage').classList.add('hidden');
+            document.getElementById('callLocalScreenBadge').classList.add('hidden');
+            state.isScreenSharing = false;
+        }
+
+        function leaveCall() {
+            stopScreenShare();
+            if (state.localVideoStream) {
+                state.localVideoStream.getTracks().forEach(t => t.stop());
+                state.localVideoStream = null;
+            }
+            if (state.localAudioStream) {
+                state.localAudioStream.getTracks().forEach(t => t.stop());
+                state.localAudioStream = null;
+            }
+            state.isCameraOn = false;
+            state.activeCallChannelId = null;
+            document.getElementById('localCameraVideo').classList.add('hidden');
+            document.getElementById('localAvatarFallback').classList.remove('hidden');
+            document.getElementById('voiceStatusBar').classList.add('hidden');
+            switchToChatOnly();
+            renderSidebar();
+            playSFX('leaveCall');
+            showToast('Você saiu da chamada.');
+        }
+
+        function showCallWarning(text) {
+            const textEl = document.getElementById('callWarningText');
+            const bannerEl = document.getElementById('callWarningBanner');
+            if (textEl) textEl.textContent = text;
+            if (bannerEl) bannerEl.classList.remove('hidden');
+            if (!textEl) showToast(text);
+        }
+        function hideCallWarning() {
+            const bannerEl = document.getElementById('callWarningBanner');
+            if (bannerEl) bannerEl.classList.add('hidden');
+        }
+
+        // ================= MODAIS & CRIAÇÃO =================
+        function openModal(id) {
+            if (id === 'modalProfile') {
+                document.getElementById('profileNameInput').value = state.user.name;
+                document.getElementById('profileStatusSelect').value = state.user.status;
+                const gameSel = document.getElementById('profileGameSelect');
+                if (gameSel) gameSel.value = state.user.game || 'Valorant • Competitivo';
+                document.getElementById('profileModalPreviewName').textContent = state.user.name;
+            }
+            if (id === 'modalQuickSearch') {
+                document.getElementById('quickSearchInput').value = '';
+                filterQuickSearch();
+            }
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function createServer() {
+            const name = document.getElementById('newServerName').value.trim();
+            const icon = document.getElementById('newServerIcon').value.trim() || '🔥';
+            if (!name) return;
+            const id = 'srv-' + Date.now();
+            const chId = 'geral-' + Date.now();
+            const newSrv = {
+                id,
+                name,
+                icon,
+                color: 'from-violet-500 to-fuchsia-600',
+                channels: [
+                    { id: chId, name: 'geral', type: 'text', topic: `Bem-vindo ao ${name}!` },
+                    { id: 'voz-' + Date.now(), name: 'Sala de Voz', type: 'voice', topic: 'Voz e transmissão de tela.' }
+                ]
+            };
+            state.servers.push(newSrv);
+            if (db && currentUser) {
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'servers', id), newSrv).catch(() => {});
+            }
+            document.getElementById('newServerName').value = '';
+            document.getElementById('newServerIcon').value = '';
+            closeModal('modalServer');
+            selectServer(id);
+            showToast(`Servidor "${name}" criado!`);
+        }
+
+        function openCreateChannelModal(type) {
+            document.querySelector(`input[name="channelType"][value="${type}"]`).checked = true;
+            openModal('modalChannel');
+        }
+
+        function createChannel() {
+            const name = document.getElementById('newChannelName').value.trim().toLowerCase().replace(/\s+/g, '-');
+            const type = document.querySelector('input[name="channelType"]:checked').value;
+            if (!name) return;
+            const server = state.servers.find(s => s.id === state.activeServerId);
+            if (!server) return;
+            const newCh = { id: 'ch-' + Date.now(), name, type, topic: type === 'text' ? `Canal #${name}` : `Sala de voz ${name}` };
+            server.channels.push(newCh);
+            if (db && currentUser) {
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'servers', server.id), server).catch(() => {});
+            }
+            document.getElementById('newChannelName').value = '';
+            closeModal('modalChannel');
+            renderSidebar();
+            if (type === 'text') selectChannel(newCh.id);
+            showToast(`Canal "${name}" criado!`);
+        }
+
+        function applyProfileUI() {
+            const map = {
+                online: { dot: 'bg-nexus-green' },
+                away: { dot: 'bg-nexus-amber' },
+                dnd: { dot: 'bg-nexus-red' }
+            };
+            const st = map[state.user.status] || map.online;
+            state.user.statusText = `🎮 ${state.user.game || 'Online • Disponível'}`;
+            document.getElementById('currentUserName').textContent = state.user.name;
+            document.getElementById('currentUserStatusText').textContent = state.user.statusText;
+            document.getElementById('currentUserStatusDot').className = `absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ${st.dot} border-2 border-nexus-950`;
+            renderMembersPanel();
+        }
+
+        function saveProfile() {
+            const name = document.getElementById('profileNameInput').value.trim();
+            const status = document.getElementById('profileStatusSelect').value;
+            const gameSel = document.getElementById('profileGameSelect');
+            if (name) state.user.name = name;
+            state.user.status = status;
+            if (gameSel) state.user.game = gameSel.value;
+            applyProfileUI();
+            if (db && currentUser) {
+                setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'main'), {
+                    name: state.user.name,
+                    status: state.user.status,
+                    game: state.user.game,
+                    avatar: state.user.avatar,
+                    updatedAt: Date.now()
+                }).catch(() => {});
+            }
+            closeModal('modalProfile');
+            showToast('Perfil gamer atualizado!');
+        }
+
+        function filterQuickSearch() {
+            const q = document.getElementById('quickSearchInput').value.toLowerCase();
+            const results = document.getElementById('quickSearchResults');
+            const items = [];
+            const server = state.servers.find(s => s.id === state.activeServerId);
+            if (server) {
+                server.channels.forEach(c => items.push({ label: `${c.type === 'text' ? '#' : '🔊'} ${c.name}`, action: () => { c.type === 'text' ? selectChannel(c.id) : joinVoiceChannel(c.id); closeModal('modalQuickSearch'); } }));
+            }
+            state.dms.forEach(d => items.push({ label: `@ ${d.name}`, action: () => { selectChannel(d.id, true); closeModal('modalQuickSearch'); } }));
+
+            const filtered = items.filter(i => i.label.toLowerCase().includes(q));
+            results.innerHTML = '';
+            if (filtered.length === 0) {
+                results.innerHTML = '<p class="text-gray-500 text-center py-4">Nenhum resultado encontrado.</p>';
+                return;
+            }
+            filtered.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left px-3 py-2 rounded-xl hover:bg-nexus-800 text-gray-200 transition';
+                btn.textContent = item.label;
+                btn.onclick = item.action;
+                results.appendChild(btn);
+            });
+        }
+
+        // ================= UTILITÁRIOS =================
+        function toggleMembersPanel() {
+            const p = document.getElementById('membersPanel');
+            p.classList.toggle('hidden');
+            p.classList.toggle('xl:flex');
+        }
+
+        function toggleMobileSidebar(show) {
+            const s = document.getElementById('serverSidebar');
+            const c = document.getElementById('channelSidebar');
+            const o = document.getElementById('mobileOverlay');
+            if (show) {
+                s.classList.remove('-translate-x-full');
+                c.classList.remove('-translate-x-[340px]');
+                o.classList.remove('hidden');
+            } else {
+                s.classList.add('-translate-x-full');
+                c.classList.add('-translate-x-[340px]');
+                o.classList.add('hidden');
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 2600);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
+        // ================= SISTEMA DE EFEITOS SONOROS (WEB AUDIO API) =================
+        let audioCtx = null;
+
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playTone(freq, duration = 0.08, type = 'sine', volume = 0.08, delay = 0, freqEnd = null) {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            const start = ctx.currentTime + delay;
+            osc.frequency.setValueAtTime(freq, start);
+            if (freqEnd) {
+                osc.frequency.exponentialRampToValueAtTime(freqEnd, start + duration);
+            }
+            gain.gain.setValueAtTime(volume, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + duration);
+        }
+
+        function playSFX(kind) {
+            if (!state.soundEnabled || state.user.deafened) return;
+            switch (kind) {
+                case 'message':
+                    playTone(580, 0.06, 'sine', 0.06, 0, 760);
+                    break;
+                case 'lfg':
+                    playTone(523.25, 0.09, 'triangle', 0.08, 0);
+                    playTone(659.25, 0.09, 'triangle', 0.08, 0.07);
+                    playTone(783.99, 0.14, 'triangle', 0.09, 0.14);
+                    break;
+                case 'joinCall':
+                    playTone(440, 0.08, 'sine', 0.08, 0);
+                    playTone(554.37, 0.08, 'sine', 0.08, 0.08);
+                    playTone(659.25, 0.16, 'sine', 0.09, 0.16);
+                    break;
+                case 'leaveCall':
+                    playTone(520, 0.08, 'sine', 0.08, 0);
+                    playTone(360, 0.15, 'sine', 0.08, 0.08);
+                    break;
+                case 'mute':
+                    playTone(320, 0.07, 'square', 0.03, 0, 220);
+                    break;
+                case 'unmute':
+                    playTone(320, 0.07, 'sine', 0.06, 0, 480);
+                    break;
+                case 'screenShare':
+                    playTone(500, 0.08, 'triangle', 0.07, 0);
+                    playTone(750, 0.14, 'triangle', 0.08, 0.07);
+                    break;
+                case 'optimizer':
+                    playTone(523.25, 0.07, 'triangle', 0.07, 0);
+                    playTone(659.25, 0.07, 'triangle', 0.07, 0.06);
+                    playTone(783.99, 0.07, 'triangle', 0.07, 0.12);
+                    playTone(1046.5, 0.22, 'triangle', 0.09, 0.18);
+                    break;
+                case 'click':
+                    playTone(700, 0.04, 'sine', 0.04, 0, 520);
+                    break;
+            }
+        }
+
+        function toggleSoundEffects() {
+            state.soundEnabled = !state.soundEnabled;
+            const btn = document.getElementById('btnToggleSfx');
+            if (btn) {
+                btn.innerHTML = `<i data-lucide="${state.soundEnabled ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+                btn.className = state.soundEnabled
+                    ? 'p-2 rounded-lg text-cyan-300 hover:bg-nexus-750 hover:text-white transition'
+                    : 'p-2 rounded-lg text-gray-500 hover:bg-nexus-750 hover:text-white transition';
+            }
+            lucide.createIcons();
+            if (state.soundEnabled) playSFX('unmute');
+            showToast(state.soundEnabled ? 'Efeitos sonoros ativados!' : 'Efeitos sonoros silenciados.');
+        }
+
+        // Exposição global das funções para eventos inline no HTML
+        Object.assign(window, {
+            selectServer, selectChannel, switchToChatOnly, sendMessage, sendLFGCard,
+            startReply, cancelReply, handleImageUpload, clearAttachment,
+            toggleEmojiPicker, insertEmoji, joinVoiceChannel, joinCallFromHeader,
+            toggleMic, toggleDeafen, toggleCamera, toggleScreenShare,
+            leaveCall, hideCallWarning, openModal, closeModal,
+            createServer, openCreateChannelModal, createChannel, saveProfile,
+            filterQuickSearch, toggleMembersPanel, toggleMobileSidebar,
+            openOptimizerView, toggleOptimization, selectAllOptimizations,
+            runOptimizerSimulation, copyOptimizerScript, downloadOptimizerScript,
+            clearOptimizerLog, toggleSoundEffects, playSFX
+        });
+    </script>
+</body>
+</html>
